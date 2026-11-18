@@ -1,0 +1,9 @@
+.env
+data/
+outputs/
+*.pt
+*.bin
+*.safetensors
+wandb/
+mlruns/
+__pycache__/
