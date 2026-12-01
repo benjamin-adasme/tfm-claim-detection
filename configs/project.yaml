@@ -1,0 +1,14 @@
+project:
+  name: tfm_averitec
+  random_seed: 42
+
+data:
+  train_fraction: 0.85
+  calibration_fraction: 0.15
+  evaluation_size: 491
+
+labels:
+  - Supported
+  - Refuted
+  - Not Enough Evidence
+  - Conflicting Evidence

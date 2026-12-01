@@ -1,0 +1,36 @@
+models:
+  - model_id: qwen_2b
+    family: qwen
+    size: small
+    parameters: 2B
+    hf_id: "Qwen/Qwen3.5-2B"
+
+  - model_id: qwen_9b
+    family: qwen
+    size: large
+    parameters: 9B
+    hf_id: "Qwen/Qwen3.5-9B"
+
+  - model_id: mistral_3b
+    family: mistral
+    size: small
+    parameters: 3B
+    hf_id: "mistralai/Ministral-3-3B-Instruct-2512"
+
+  - model_id: mistral_8b
+    family: mistral
+    size: large
+    parameters: 8B
+    hf_id: "mistralai/Ministral-3-8B-Instruct-2512"
+
+  - model_id: nemotron_3b
+    family: nvidia
+    size: small
+    parameters: 3B
+    hf_id: "nvidia/Nemotron-Labs-Sigma-3B-instruct"
+
+  - model_id: nemotron_8b
+    family: nvidia
+    size: large
+    parameters: 8B
+    hf_id: "nvidia/Nemotron-Labs-Sigma-8B-instruct"
