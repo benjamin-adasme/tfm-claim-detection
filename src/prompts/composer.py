@@ -1,0 +1,30 @@
+from src.prompts.formatter import format_evidence
+from src.prompts.instructions import SYSTEM_PROMPT
+from src.prompts.templates import USER_TEMPLATE
+
+
+def compose_prompt(experiment, evidence, examples=None):
+
+    system_message = SYSTEM_PROMPT
+
+    few_shot_examples = ""
+    if experiment["adaptation"] == "few_shot":
+        few_shot_examples = examples or ""
+
+    if isinstance(few_shot_examples, (list, tuple)):
+        few_shot_examples = "\n\n".join(few_shot_examples)
+
+    evidence_text = (
+        evidence if isinstance(evidence, str) else format_evidence(evidence)
+    )
+
+    user_message = USER_TEMPLATE.format(
+        few_shot_examples=few_shot_examples,
+        claim=experiment["claim"],
+        evidence=evidence_text
+    )
+
+    return [
+        {"role": "system", "content": system_message},
+        {"role": "user", "content": user_message}
+    ]
