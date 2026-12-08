@@ -2,6 +2,7 @@
 import time
 
 import torch
+from transformers import LogitsProcessor, LogitsProcessorList
 
 CLASS_LABELS = ["A", "B", "C", "D"]
 
@@ -35,6 +36,31 @@ def get_class_token_ids(tokenizer, labels=CLASS_LABELS):
         )
 
     return class_token_ids
+
+
+class FirstTokenClassLogitsProcessor(LogitsProcessor):
+    """
+    Restricts the first generated token to the classification labels.
+
+    Only the first generation step is masked. Once the model has emitted
+    one of the allowed tokens, the processor becomes a no-op and the
+    remaining response is generated normally.
+    """
+
+    def __init__(self, allowed_token_ids, prompt_length):
+        self.allowed_token_ids = sorted(set(allowed_token_ids))
+        self.prompt_length = prompt_length
+
+    def __call__(self, input_ids, scores):
+        # Only constrain the first token after the prompt.
+        if input_ids.shape[-1] != self.prompt_length:
+            return scores
+
+        masked_scores = torch.full_like(scores, float("-inf"))
+        masked_scores[:, self.allowed_token_ids] = scores[
+            :, self.allowed_token_ids
+        ]
+        return masked_scores
 
 
 def generate_response(
@@ -96,10 +122,29 @@ def generate_response(
 
     input_tokens = inputs["input_ids"].shape[-1]
 
+    # --------------------------------------------------
+    # 3. First-token constraint
+    # --------------------------------------------------
+
+    constrain_first_token = generation_config.get(
+        "constrain_first_token",
+        True
+    )
+
+    logits_processor = None
+
+    if constrain_first_token:
+        logits_processor = LogitsProcessorList([
+            FirstTokenClassLogitsProcessor(
+                allowed_token_ids=ordered_token_ids,
+                prompt_length=input_tokens,
+            )
+        ])
+
     model.eval()
 
     # --------------------------------------------------
-    # 3. Generate response
+    # 4. Generate response
     # --------------------------------------------------
 
     generation_start = time.perf_counter()
@@ -110,7 +155,8 @@ def generate_response(
             **inputs,
             max_new_tokens=generation_config["max_new_tokens"],
             do_sample=False,
-            pad_token_id=tokenizer.eos_token_id
+            pad_token_id=tokenizer.eos_token_id,
+            logits_processor=logits_processor
         )
 
     generation_latency = (
@@ -118,7 +164,7 @@ def generate_response(
     )
 
     # --------------------------------------------------
-    # 4. Recover generated response
+    # 5. Recover generated response
     # --------------------------------------------------
 
     generated_tokens = generated_ids[0][input_tokens:]
@@ -131,7 +177,7 @@ def generate_response(
     )
 
     # --------------------------------------------------
-    # 5. Extract classification logits
+    # 6. Extract classification logits
     # --------------------------------------------------
 
     scoring_start = time.perf_counter()
@@ -160,7 +206,7 @@ def generate_response(
     )
 
     # --------------------------------------------------
-    # 6. Check first generated token
+    # 7. Check first generated token
     # --------------------------------------------------
 
     first_token_id = (
@@ -181,8 +227,13 @@ def generate_response(
         first_token_label is not None
     )
 
+    first_token_matches_logits_argmax = (
+        first_token_label is not None
+        and first_token_label == predicted_class_from_logits
+    )
+
     # --------------------------------------------------
-    # 7. Return results
+    # 8. Return results
     # --------------------------------------------------
 
     return {
@@ -205,7 +256,16 @@ def generate_response(
 
         # Consistency metadata
         "first_token_matches_class": first_token_matches_class,
+        "first_token_matches_logits_argmax": (
+            first_token_matches_logits_argmax
+        ),
         "scoring_method": "first_token_class_logits",
+
+        # First-token constraint metadata
+        "constrain_first_token": constrain_first_token,
+        "allowed_first_token_ids": (
+            ordered_token_ids if constrain_first_token else None
+        ),
 
         # Generation metadata
         "input_tokens": input_tokens,
