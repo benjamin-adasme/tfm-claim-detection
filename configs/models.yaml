@@ -15,22 +15,22 @@ models:
     family: mistral
     size: small
     parameters: 3B
-    hf_id: "mistralai/Ministral-3-3B-Instruct-2512"
+    hf_id: "mistralai/Ministral-3-3B-Instruct-2512-BF16"
 
   - model_id: mistral_8b
     family: mistral
     size: large
     parameters: 8B
-    hf_id: "mistralai/Ministral-3-8B-Instruct-2512"
+    hf_id: "mistralai/Ministral-3-8B-Instruct-2512-BF16"
 
-  - model_id: nemotron_3b
-    family: nvidia
+  - model_id: granite_2b
+    family: ibm
     size: small
-    parameters: 3B
-    hf_id: "nvidia/Nemotron-Labs-Sigma-3B-instruct"
+    parameters: 2B
+    hf_id: "ibm-granite/granite-3.3-2b-instruct"
 
-  - model_id: nemotron_8b
-    family: nvidia
+  - model_id: granite_8b
+    family: ibm
     size: large
     parameters: 8B
-    hf_id: "nvidia/Nemotron-Labs-Sigma-8B-instruct"
+    hf_id: "ibm-granite/granite-3.3-8b-instruct"

@@ -1,0 +1,23 @@
+generation:
+  max_new_tokens: 256
+  do_sample: false
+  temperature: 0.0
+
+model_loading:
+  torch_dtype: bfloat16
+  device_map: auto
+
+execution:
+  batch_size: 1
+  resume: true
+  save_every: 10
+
+scoring:
+  enabled: true
+  method: sequence_log_probability
+  temperature_scaling: true
+
+output:
+  format: jsonl
+  save_raw_response: true
+  save_probabilities: true
