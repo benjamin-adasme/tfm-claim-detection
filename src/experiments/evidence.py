@@ -1,4 +1,12 @@
-def build_evidence(claim, condition, irrelevant_qa_selector, claims_base, dataset_name, base_seed = 42):
+def build_evidence(
+    claim,
+    condition,
+    irrelevant_qa_selector,
+    claims_base,
+    dataset_name,
+    base_seed=42,
+    near_duplicate_index=None
+):
     
     import math
     
@@ -48,7 +56,8 @@ def build_evidence(claim, condition, irrelevant_qa_selector, claims_base, datase
             claims=claims_base,
             n_qa=n_irrelevant,
             base_seed=base_seed,
-            dataset_name=dataset_name
+            dataset_name=dataset_name,
+            near_duplicate_index=near_duplicate_index
         )
 
         irrelevant = ir_qa["qa_pairs"]

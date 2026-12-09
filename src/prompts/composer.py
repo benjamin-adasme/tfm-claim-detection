@@ -1,11 +1,13 @@
 from src.prompts.formatter import format_evidence
-from src.prompts.instructions import SYSTEM_PROMPT
+from src.prompts.instructions import get_system_prompt
 from src.prompts.templates import USER_TEMPLATE
 
 
 def compose_prompt(experiment, evidence, examples=None):
 
-    system_message = SYSTEM_PROMPT
+    system_message = get_system_prompt(
+        experiment.get("evidence_condition")
+    )
 
     few_shot_examples = ""
     if experiment["adaptation"] == "few_shot":

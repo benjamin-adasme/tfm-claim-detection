@@ -1,6 +1,9 @@
 import argparse
 import json
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
 
 #import pandas as pd
 from src.experiments.config import load_config
@@ -8,6 +11,11 @@ from src.experiments.design import generate_main_conditions
 from src.experiments.evidence import build_evidence
 from src.experiments.instances import generate_experiment_instances
 from src.experiments.irrelevant_qa import select_irrelevant_evidence
+from src.experiments.near_duplicates import (
+    DEFAULT_MODEL,
+    DEFAULT_THRESHOLD,
+    load_or_build_near_duplicate_index,
+)
 
 
 def main():
@@ -16,12 +24,42 @@ def main():
     ap.add_argument("--split-name", default='dev', type=str)
     ap.add_argument("--out-dir", default='data/experiments')
     ap.add_argument("--seed", default=42, type = int) 
+    ap.add_argument(
+        "--near-duplicate-threshold",
+        type=float,
+        default=DEFAULT_THRESHOLD,
+    )
+    ap.add_argument(
+        "--near-duplicate-model",
+        default=DEFAULT_MODEL,
+    )
+    ap.add_argument("--near-duplicate-index", default=None)
+    ap.add_argument("--force-near-duplicates", action="store_true")
     args = ap.parse_args()
 
     data_dir = Path(args.data_split)
 
     with open(data_dir, 'r') as file:
         split = json.load(file)
+
+    near_duplicate_index = load_or_build_near_duplicate_index(
+        claims=split,
+        dataset_name=args.split_name,
+        path=args.near_duplicate_index,
+        threshold=args.near_duplicate_threshold,
+        model_name=args.near_duplicate_model,
+        force=args.force_near_duplicates,
+    )
+
+    near_duplicate_metadata = near_duplicate_index["metadata"]
+    print(
+        "Near-duplicates: "
+        f"{near_duplicate_metadata['n_multi_claim_clusters']} clusters "
+        f"con >1 claim, "
+        f"{near_duplicate_metadata['n_claims_in_multi_claim_clusters']} "
+        f"claims implicados "
+        f"(umbral={near_duplicate_metadata['threshold']})"
+    )
 
     models_config = load_config('models.yaml')
     experiments_config = load_config('experiments.yaml')
@@ -57,7 +95,8 @@ def main():
                 claims_base=split,
                 irrelevant_qa_selector=select_irrelevant_evidence,
                 dataset_name=args.split_name,
-                base_seed=args.seed
+                base_seed=args.seed,
+                near_duplicate_index=near_duplicate_index
         ) 
 
         evidence_cache[(claim_index, claim_id, condition)] = evidence

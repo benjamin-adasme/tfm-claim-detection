@@ -14,7 +14,12 @@ def load_model(model_config, device_map="auto", torch_dtype=torch.bfloat16):
 
     config = AutoConfig.from_pretrained(hf_id)
 
-    tokenizer = AutoTokenizer.from_pretrained(hf_id)
+    tokenizer_kwargs = {}
+    if "mistral" in hf_id.lower():
+        # Recomendado por transformers para los tokenizers de Mistral.
+        tokenizer_kwargs["fix_mistral_regex"] = True
+
+    tokenizer = AutoTokenizer.from_pretrained(hf_id, **tokenizer_kwargs)
 
     # Determinar la clase de modelo basada en el tipo
     model_type = getattr(config, "model_type", None) or ""

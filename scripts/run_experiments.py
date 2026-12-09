@@ -1,24 +1,65 @@
-""" Runner de los 6 modelos SLM con las aproximadamente
-500 afirmaciones, con sus 5 tipox de evidencia (E0, E1, 
-E2, E3 y E$), y dos formas de adaptación (zero-shot / 
-few-shot)
+"""Runner de los 6 modelos SLM con las ~500 afirmaciones, 5 condiciones
+de evidencia (E0-E4) y dos adaptaciones (zero-shot / few-shot).
 
-
+Características:
+- Escritura incremental en JSONL (cada predicción se persiste al momento).
+- Resume automático: al reiniciar se saltan las predicciones ya completadas.
+- Las filas con error de ejecución se persisten y se reintentan al reanudar.
+- Esquema completo con y_true, logits y probabilidades de clase.
+- Muestreo estratificado opcional por clase para pilotos.
 """
+
 import argparse
+import gc
 import json
 import sys
 from pathlib import Path
 
 import pandas as pd
+import torch
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from src.experiments.records import (
+    build_error_record,
+    build_prediction_record,
+)
+from src.experiments.runner_state import (
+    load_completed_ids,
+    sample_claims_by_class,
+    summarize_results,
+)
 from src.models.generation import generate_response
 from src.models.loader import load_model
 from src.models.parser import parse_response
 from src.models.registry import load_model_registry
 from src.models.validation import validate_prediction
+
+OUTPUT_FILENAME = "experiments_results.jsonl"
+ERRORS_FILENAME = "experiments_errors.json"
+
+
+def print_summary(per_model):
+    total = sum(s["total"] for s in per_model.values())
+    valid = sum(s["valid"] for s in per_model.values())
+    errors = sum(s["errors"] for s in per_model.values())
+
+    print("\n\U0001f3af  RESUMEN GLOBAL")
+    print(f"  Total predicciones:  {total}")
+    if total:
+        print(f"  Válidas:             {valid}/{total} ({100*valid/total:.1f}%)")
+    print(f"  Errores de ejecución: {errors}")
+
+    print("\n\u2b80\ufe0f  Desglose por modelo:")
+    for model_id, s in per_model.items():
+        n = s["total"]
+        if n:
+            print(
+                f"  {model_id}: {s['valid']}/{n} "
+                f"({100*s['valid']/n:.1f}%) | errores={s['errors']}"
+            )
+        else:
+            print(f"  {model_id}: 0/0 (modelo falló / sin prompts)")
 
 
 def main():
@@ -26,148 +67,215 @@ def main():
     ap.add_argument("--model-config", default="configs/models.yaml")
     ap.add_argument("--prompts", default="data/experiments/prompts.parquet")
     ap.add_argument("--out_dir", default="results")
+    ap.add_argument(
+        "--models",
+        default=None,
+        help="Lista de model_id separados por coma (por defecto: todos).",
+    )
+    ap.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="Máximo de prompts por modelo (útil para smoke tests).",
+    )
+    ap.add_argument(
+        "--claims-per-class",
+        type=int,
+        default=None,
+        help="Muestrea N claims distintos por clase para un piloto.",
+    )
+    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="Borra los resultados previos en lugar de reanudar.",
+    )
     args = ap.parse_args()
 
-    # Cargar registro de modelos (lista de dicts)
     registry = load_model_registry(args.model_config)
-    print(f"Modelos registrados: {[m['model_id'] for m in registry]}\n")
 
-    # Cargar prompts una sola vez
+    if args.models:
+        requested = {
+            m.strip() for m in args.models.split(",") if m.strip()
+        }
+        known = {entry["model_id"] for entry in registry}
+        unknown = requested - known
+        if unknown:
+            raise ValueError(f"Modelos desconocidos: {sorted(unknown)}")
+        registry = [
+            entry for entry in registry
+            if entry["model_id"] in requested
+        ]
+
+    print(f"Modelos a ejecutar: {[m['model_id'] for m in registry]}\n")
+
     prompts_df = pd.read_parquet(args.prompts)
 
-    all_results = []
+    if args.claims_per_class:
+        prompts_df = sample_claims_by_class(
+            prompts_df,
+            n_per_class=args.claims_per_class,
+            seed=args.seed,
+        )
+        distribution = (
+            prompts_df.drop_duplicates("claim_id")["label"]
+            .value_counts()
+            .to_dict()
+        )
+        print(
+            f"Piloto estratificado: {prompts_df['claim_id'].nunique()} "
+            f"claims | distribución={distribution}\n"
+        )
 
-    # Probar cada modelo del registry
-    for model_entry in registry:
-        model_id = model_entry["model_id"]
-        print("=" * 60)
-        print(f"EJECUTANDO MODELO: {model_id}")
-        print(f"  Familia: {model_entry['family']}, Tamaño: {model_entry['size']}")
-        print(f"  HF ID: {model_entry['hf_id']}\n")
+    out_dir = Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    output_path = out_dir / OUTPUT_FILENAME
+    errors_path = out_dir / ERRORS_FILENAME
 
-        # Filtrar prompts para este modelo
-        model_prompts = prompts_df[prompts_df["model_id"] == model_id].copy()
+    if args.overwrite and output_path.exists():
+        output_path.unlink()
+        print(f"Resultados previos borrados: {output_path}")
 
-        if len(model_prompts) == 0:
-            print(f"  \u274e  No hay prompts para {model_id}, se omite.\n")
-            continue
+    completed_ids = load_completed_ids(output_path)
+    print(
+        f"Predicciones ya completadas en {output_path}: "
+        f"{len(completed_ids)}\n"
+    )
 
-        print(f"  Ejecutando inferencia sobre {len(model_prompts)} prompts...\n")
+    model_load_errors = []
 
-        try:
-            model, tokenizer = load_model(model_entry)
-        except Exception as e:
-            print(f"  \u274e  ERROR cargando modelo: {type(e).__name__}: {str(e)[:80]}")
-            print(f"  \u274e  Se omite este modelo y se continua con el siguiente.\n")
-            continue
+    with open(output_path, "a", encoding="utf-8") as output_file:
+        for model_entry in registry:
+            model_id = model_entry["model_id"]
+            print("=" * 60)
+            print(f"EJECUTANDO MODELO: {model_id}")
+            print(
+                f"  Familia: {model_entry['family']}, "
+                f"Tamaño: {model_entry['size']}"
+            )
+            print(f"  HF ID: {model_entry['hf_id']}\n")
 
-        results = []
+            model_prompts = prompts_df[
+                prompts_df["model_id"] == model_id
+            ].copy()
 
-        for idx, row in model_prompts.iterrows():
-            experiment_id = row["experiment_id"]
-            messages = row["messages"]
-            claim_id = row["claim_id"]
-            evidence_condition = row["evidence_condition"]
-            adaptation = row["adaptation"]
+            if args.limit:
+                model_prompts = model_prompts.head(args.limit)
 
-            print(f"  [{idx + 1}/{len(model_prompts)}] {experiment_id}"
-                  f" (condition={evidence_condition}, adapt={adaptation})", end=" ")
-            
+            if len(model_prompts) == 0:
+                print(f"  \u274e  No hay prompts para {model_id}, se omite.\n")
+                continue
+
+            pending = model_prompts[
+                ~model_prompts["experiment_id"].isin(completed_ids)
+            ]
+
+            print(
+                f"  Prompts totales: {len(model_prompts)} | "
+                f"pendientes: {len(pending)}\n"
+            )
+
+            if len(pending) == 0:
+                print("  \u2705 Nada pendiente para este modelo.\n")
+                continue
+
             try:
-                # Generar respuesta del modelo
-                gen_result = generate_response(
-                    model,
-                    tokenizer,
-                    messages,
-                    generation_config={
-                        "max_new_tokens": 256,
-                        "temperature": 0,
-                    },
-                )
-
-                # Parsear la respuesta
-                parsed = parse_response(gen_result["raw_response"])
-
-                # Validar
-                validation = validate_prediction(parsed)
-
-                result = {
-                    "experiment_id": experiment_id,
-                    "claim_id": claim_id,
+                model, tokenizer = load_model(model_entry)
+            except Exception as e:  # noqa: BLE001 - se persiste y se continúa
+                message = f"{type(e).__name__}: {e}"
+                print(f"  \u274e  ERROR cargando modelo: {message[:200]}")
+                print("  \u274e  Se omite este modelo.\n")
+                model_load_errors.append({
                     "model_id": model_id,
-                    "family": row["family"],
-                    "size": row["size"],
-                    "adaptation": adaptation,
-                    "evidence_condition": evidence_condition,
-                    "raw_response": gen_result["raw_response"],
-                    "input_tokens": gen_result["input_tokens"],
-                    "output_tokens": gen_result["output_tokens"],
-                    "latency": gen_result["latency"],
-                    "label_parsed": parsed["label"],
-                    "parse_valid": parsed["parse_valid"],
-                    "parse_error": parsed.get("parse_error"),
-                    "valid_output": validation["valid_output"],
-                }
-                results.append(result)
+                    "error_type": type(e).__name__,
+                    "error_message": str(e),
+                })
+                continue
 
-                # Resultado resumido
-                status = "OK" if validation["valid_output"] else "FAIL"
-                print(f"{status} label={parsed['label']}", end="")
-            except Exception as e:
-                print("\u274c ERROR", end="")
+            model_valid = 0
+            model_errors = 0
 
-            print()  # nueva línea despus de cada prompt
-        
-        # Acumular resultados (aunque est vacío)
-        all_results.extend(results)
+            try:
+                for position, (_, row) in enumerate(
+                    pending.iterrows(), start=1
+                ):
+                    experiment_id = row["experiment_id"]
+                    print(
+                        f"  [{position}/{len(pending)}] {experiment_id}"
+                        f" (condition={row['evidence_condition']}, "
+                        f"adapt={row['adaptation']})",
+                        end=" ",
+                    )
 
-        # Resumen por modelo (manejar caso de results vaco)
-        valid_count = sum(1 for r in results if r["valid_output"]) if results else 0
-        n_results = len(results) if results else 0
-        summary = f"  \u27a4 {valid_count}/{n_results} v\u00e1lidas"
-        if n_results > 0:
-            summary += f" ({100*valid_count/n_results:.1f}%)"
-        summary += "\n"
-        print(summary, end="")
-        if results and len(results) > 0:
-            print(f"    | tokens in prom: {sum(r['input_tokens'] for r in results)/len(results):.1f}")
-            print(f"    | tokens out prom: {sum(r['output_tokens'] for r in results)/len(results):.1f}")
-            print(f"    | lat prom: {sum(r['latency'] for r in results)/len(results):.2f}s\n")
-        else:
-            print("\n")
+                    try:
+                        gen_result = generate_response(
+                            model,
+                            tokenizer,
+                            row["messages"],
+                            generation_config={
+                                "max_new_tokens": 256,
+                                "temperature": 0,
+                            },
+                        )
+                        parsed = parse_response(
+                            gen_result["raw_response"]
+                        )
+                        validation = validate_prediction(parsed)
+                        record = build_prediction_record(
+                            row,
+                            model_id,
+                            gen_result,
+                            parsed,
+                            validation,
+                        )
 
-    # Guardar todos los resultados
-    Path(args.out_dir).mkdir(parents=True, exist_ok=True)
-    output_path = Path(args.out_dir) / "experiments_results.jsonl"
-    with open(output_path, "w", encoding="utf-8") as f:
-        for r in all_results:
-            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+                        status = "OK" if validation["valid_output"] else "FAIL"
+                        print(f"{status} label={parsed['label']}", end="")
+                        if validation["valid_output"]:
+                            model_valid += 1
+                    except Exception as e:  # noqa: BLE001 - se persiste y se continúa
+                        record = build_error_record(row, model_id, e)
+                        model_errors += 1
+                        print(
+                            f"\u274c ERROR {type(e).__name__}: "
+                            f"{str(e)[:120]}",
+                            end="",
+                        )
 
-    print(f"\n\u2b80\ufe0f  Todos los resultados guardados en: {output_path}\n")
+                    output_file.write(
+                        json.dumps(record, ensure_ascii=False) + "\n"
+                    )
+                    output_file.flush()
+                    completed_ids.add(experiment_id)
+                    print()
 
-    # Resumen global
-    total = len(all_results)
-    valid = sum(1 for r in all_results if r["valid_output"])
-    if total > 0:
-        print("\U0001f3af  RESUMEN GLOBAL")
-        print(f"  Total predicciones:     {total}")
-        print(f"  V\u00e1lidas:            {valid}/{total} ({100*valid/total:.1f}%)")
-        print(f"  Tokens input promedio:  {sum(r['input_tokens'] for r in all_results) / total:.1f}")
-        print(f"  Tokens output promedio: {sum(r['output_tokens'] for r in all_results) / total:.1f}")
-        print(f"  Latencia media:         {sum(r['latency'] for r in all_results) / total:.2f}s")
-    else:
-        print("  No hay resultados para resumir.")
+            finally:
+                del model, tokenizer
+                gc.collect()
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
 
-    # Desglose por modelo
-    print("\n\u2b80\ufe0f  Desglose por modelo:")
-    for model_entry in registry:
-        model_id = model_entry["model_id"]
-        model_results = [r for r in all_results if r["model_id"] == model_id]
-        if model_results:
-            v = sum(1 for r in model_results if r["valid_output"])
-            print(f"  {model_id}: {v}/{len(model_results)} ({100*v/len(model_results):.1f}%)")
-        else:
-            print(f"  {model_id}: 0/0 (modelo fall\u00f3 / sin prompts)")
+            n_run = len(pending)
+            print(
+                f"  \u27a4 {model_valid}/{n_run} válidas | "
+                f"errores={model_errors}\n"
+            )
+
+    with open(errors_path, "w", encoding="utf-8") as f:
+        json.dump(model_load_errors, f, ensure_ascii=False, indent=2)
+
+    print(f"\n\u2b80\ufe0f  Resultados guardados en: {output_path}")
+    if model_load_errors:
+        print(
+            f"\u26a0\ufe0f  Errores de carga de modelo en: {errors_path}"
+        )
+
+    per_model = summarize_results(
+        output_path,
+        [entry["model_id"] for entry in registry],
+    )
+    print_summary(per_model)
+
 
 if __name__ == "__main__":
     main()
