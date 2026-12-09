@@ -7,12 +7,11 @@ Ejemplo:
 """
 
 import argparse
-import sys
 from pathlib import Path
 
 import pandas as pd
 
-
+from tfm_claim_detection.config import project_path
 from tfm_claim_detection.experiments.evaluation import (
     calibration_summary,
     confusion,
@@ -27,7 +26,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument(
         "--results",
-        default="results/pilot_10pc/experiments_results.jsonl",
+        default=str(
+            project_path("results/pilot_10pc/experiments_results.jsonl")
+        ),
     )
     ap.add_argument(
         "--group-by",

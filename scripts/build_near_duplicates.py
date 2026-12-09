@@ -1,17 +1,16 @@
 """Construye el índice de near-duplicates para un split.
 
 Ejemplo:
-    .venv/bin/python scripts/build_near_duplicates.py \
+    uv run python scripts/build_near_duplicates.py \
         --data-split data/processed/dev.json \
         --split-name dev
 """
 
 import argparse
 import json
-import sys
 from pathlib import Path
 
-
+from tfm_claim_detection.config import project_path
 from tfm_claim_detection.experiments.near_duplicates import (
     DEFAULT_MODEL,
     DEFAULT_THRESHOLD,
@@ -22,7 +21,10 @@ from tfm_claim_detection.experiments.near_duplicates import (
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data-split", default="data/processed/dev.json")
+    ap.add_argument(
+        "--data-split",
+        default=str(project_path("data/processed/dev.json")),
+    )
     ap.add_argument("--split-name", default="dev")
     ap.add_argument("--out", default=None)
     ap.add_argument("--threshold", type=float, default=DEFAULT_THRESHOLD)
@@ -31,8 +33,8 @@ def main():
     ap.add_argument("--device", default="cpu")
     args = ap.parse_args()
 
-    with open(args.data_split, "r", encoding="utf-8") as f:
-        claims = json.load(f)
+    with open(args.data_split, encoding="utf-8") as file:
+        claims = json.load(file)
 
     index = build_near_duplicate_index(
         claims,
@@ -46,7 +48,9 @@ def main():
     output_path = (
         Path(args.out)
         if args.out
-        else Path("data/experiments") / f"near_duplicates_{args.split_name}.json"
+        else project_path(
+            "data/experiments", f"near_duplicates_{args.split_name}.json"
+        )
     )
     save_near_duplicate_index(index, output_path)
 

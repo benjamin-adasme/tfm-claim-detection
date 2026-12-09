@@ -12,13 +12,12 @@ Características:
 import argparse
 import gc
 import json
-import sys
 from pathlib import Path
 
 import pandas as pd
 import torch
 
-
+from tfm_claim_detection.config import load_config, project_path
 from tfm_claim_detection.experiments.records import (
     build_error_record,
     build_prediction_record,
@@ -63,9 +62,18 @@ def print_summary(per_model):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model-config", default="configs/models.yaml")
-    ap.add_argument("--prompts", default="data/experiments/prompts.parquet")
-    ap.add_argument("--out_dir", default="results")
+    ap.add_argument(
+        "--model-config",
+        default=str(project_path("configs/models.yaml")),
+    )
+    ap.add_argument(
+        "--prompts",
+        default=str(project_path("data/experiments/prompts.parquet")),
+    )
+    ap.add_argument(
+        "--out_dir",
+        default=str(project_path("results")),
+    )
     ap.add_argument(
         "--models",
         default=None,
@@ -83,13 +91,19 @@ def main():
         default=None,
         help="Muestrea N claims distintos por clase para un piloto.",
     )
-    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument(
+        "--seed",
+        type=int,
+        default=load_config("project.yaml")["project"]["random_seed"],
+    )
     ap.add_argument(
         "--overwrite",
         action="store_true",
         help="Borra los resultados previos en lugar de reanudar.",
     )
     args = ap.parse_args()
+
+    generation_config = load_config("inference.yaml")["generation"]
 
     registry = load_model_registry(args.model_config)
 
@@ -211,10 +225,7 @@ def main():
                             model,
                             tokenizer,
                             row["messages"],
-                            generation_config={
-                                "max_new_tokens": 256,
-                                "temperature": 0,
-                            },
+                            generation_config=generation_config,
                         )
                         parsed = parse_response(
                             gen_result["raw_response"]

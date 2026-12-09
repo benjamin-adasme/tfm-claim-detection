@@ -272,9 +272,14 @@ def write_json(items, path):
 
 
 def main():
+    from tfm_claim_detection.config import project_path
+
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data-dir", default="data")
-    ap.add_argument("--out-dir", default="thesis/data/derived")
+    ap.add_argument("--data-dir", default=str(project_path("data/raw")))
+    ap.add_argument(
+        "--out-dir",
+        default=str(project_path("data/processed")),
+    )
     ap.add_argument("--calib-frac", type=float, default=0.15)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--audit-only", action="store_true")
