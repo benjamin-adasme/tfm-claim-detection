@@ -1,4 +1,4 @@
-from src.prompts.instructions import (
+from tfm_claim_detection.prompts.instructions import (
     SYSTEM_PROMPT,
     SYSTEM_PROMPT_NO_EVIDENCE,
     get_system_prompt,

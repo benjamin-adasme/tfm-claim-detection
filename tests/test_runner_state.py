@@ -2,7 +2,7 @@ import json
 
 import pandas as pd
 
-from src.experiments.runner_state import (
+from tfm_claim_detection.experiments.runner_state import (
     load_completed_ids,
     sample_claims_by_class,
     summarize_results,

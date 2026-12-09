@@ -1,4 +1,4 @@
-from src.experiments.irrelevant_qa import select_irrelevant_evidence
+from tfm_claim_detection.experiments.irrelevant_qa import select_irrelevant_evidence
 
 
 def _claim(claim_id, claim, answer):

@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from src.experiments.evaluation import (
+from tfm_claim_detection.experiments.evaluation import (
     calibration_summary,
     confusion,
     expected_calibration_error,
