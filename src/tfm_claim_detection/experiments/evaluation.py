@@ -18,13 +18,13 @@ def load_results(path):
     """Carga un JSONL de resultados, ignorando líneas corruptas."""
     records = []
 
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         for line in f:
-            line = line.strip()
-            if not line:
+            stripped = line.strip()
+            if not stripped:
                 continue
             try:
-                records.append(json.loads(line))
+                records.append(json.loads(stripped))
             except json.JSONDecodeError:
                 continue
 
@@ -55,14 +55,13 @@ def summarize(df, group_columns):
     """Calcula accuracy, F1 macro y F1 por clase para cada grupo."""
     records = []
 
-    for keys, group in df.groupby(group_columns, dropna=False):
-        if not isinstance(keys, tuple):
-            keys = (keys,)
+    for raw_keys, group in df.groupby(group_columns, dropna=False):
+        group_keys = raw_keys if isinstance(raw_keys, tuple) else (raw_keys,)
 
         y_true = group["y_true_code"]
         y_pred = group["label_parsed"]
 
-        row = dict(zip(group_columns, keys))
+        row = dict(zip(group_columns, group_keys, strict=True))
         row["n"] = len(group)
         row["accuracy"] = accuracy_score(y_true, y_pred)
         row["balanced_accuracy"] = balanced_accuracy_score(
@@ -104,10 +103,9 @@ def confusion(df, group_columns):
     """Devuelve una matriz de confusión por grupo (filas reales, cols pred)."""
     tables = {}
 
-    for keys, group in df.groupby(group_columns, dropna=False):
-        if not isinstance(keys, tuple):
-            keys = (keys,)
-        label = " | ".join(str(k) for k in keys)
+    for raw_keys, group in df.groupby(group_columns, dropna=False):
+        group_keys = raw_keys if isinstance(raw_keys, tuple) else (raw_keys,)
+        label = " | ".join(str(k) for k in group_keys)
         tables[label] = pd.DataFrame(
             confusion_matrix(
                 group["y_true_code"],
@@ -140,7 +138,7 @@ def _probabilities(df):
         labels = row.get("class_labels")
         if labels is None:
             labels = list(CLASS_CODES)
-        lookup = dict(zip(labels, probabilities))
+        lookup = dict(zip(labels, probabilities, strict=True))
         matrix.append([lookup[code] for code in CLASS_CODES])
 
     return np.asarray(matrix, dtype=float)
@@ -218,14 +216,13 @@ def calibration_summary(df, group_columns):
     df = df[df["class_probabilities_raw"].notna()].copy()
     records = []
 
-    for keys, group in df.groupby(group_columns, dropna=False):
-        if not isinstance(keys, tuple):
-            keys = (keys,)
+    for raw_keys, group in df.groupby(group_columns, dropna=False):
+        group_keys = raw_keys if isinstance(raw_keys, tuple) else (raw_keys,)
 
         probabilities = _probabilities(group)
         y_true = group["y_true_code"]
 
-        row = dict(zip(group_columns, keys))
+        row = dict(zip(group_columns, group_keys, strict=True))
         row["n"] = len(group)
         row["brier"] = multiclass_brier(y_true, probabilities)
         row["ece"] = expected_calibration_error(y_true, probabilities)

@@ -13,7 +13,7 @@ import socket
 import subprocess
 import sys
 from collections.abc import Iterable, Sequence
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
@@ -138,7 +138,7 @@ def build_run_manifest(
         )
 
     manifest = {
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(UTC).isoformat(),
         "command": command,
         "args": args,
         "git": git_metadata(root),
@@ -159,7 +159,7 @@ def write_run_manifest(out_dir: Path, manifest: dict) -> Path:
 
     path = out_dir / "run_manifest.json"
     if path.exists():
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
         path = out_dir / f"run_manifest_{stamp}.json"
 
     path.write_text(

@@ -6,7 +6,7 @@ from any working directory.
 
 from __future__ import annotations
 
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 import yaml
@@ -21,7 +21,7 @@ def project_path(*parts: str) -> Path:
     return PROJECT_ROOT.joinpath(*parts)
 
 
-@lru_cache(maxsize=None)
+@cache
 def load_config(filename: str) -> dict:
     """Load a YAML config from ``configs/`` by filename."""
     path = CONFIG_DIR / filename

@@ -47,14 +47,15 @@ def test_load_completed_ids_missing_file_returns_empty(tmp_path):
 
 
 def test_sample_claims_by_class_respects_per_class_limit():
-    rows = []
-    for label, n in [("Supported", 5), ("Refuted", 3)]:
-        for i in range(n):
-            rows.append({
-                "claim_id": f"{label}_{i}",
-                "label": label,
-                "experiment_id": f"{label}_{i}_E0",
-            })
+    rows = [
+        {
+            "claim_id": f"{label}_{i}",
+            "label": label,
+            "experiment_id": f"{label}_{i}_E0",
+        }
+        for label, n in [("Supported", 5), ("Refuted", 3)]
+        for i in range(n)
+    ]
 
     df = pd.DataFrame(rows)
     sampled = sample_claims_by_class(df, n_per_class=2, seed=42)

@@ -198,7 +198,7 @@ def save_near_duplicate_index(index, path):
 
 
 def load_near_duplicate_index(path):
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         return json.load(f)
 
 
