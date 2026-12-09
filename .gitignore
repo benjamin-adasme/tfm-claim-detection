@@ -1,6 +1,7 @@
 .env
 data/
 outputs/
+results/
 *.pt
 *.bin
 *.safetensors
@@ -8,4 +9,13 @@ wandb/
 mlruns/
 __pycache__/
 .venv
-.ruff_cache
+.ruff_cache/
+.pytest_cache/
+dist/
+*.egg-info/
+.coverage
+_tmp_hf/
+pruebas/
+.ipynb_checkpoints/
+reports/**/experiments_results.jsonl
+reports/**/run.log
