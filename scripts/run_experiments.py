@@ -22,6 +22,10 @@ from tfm_claim_detection.experiments.records import (
     build_error_record,
     build_prediction_record,
 )
+from tfm_claim_detection.experiments.run_manifest import (
+    build_run_manifest,
+    write_run_manifest,
+)
 from tfm_claim_detection.experiments.runner_state import (
     load_completed_ids,
     sample_claims_by_class,
@@ -142,6 +146,24 @@ def main():
 
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    manifest = build_run_manifest(
+        command="run_experiments",
+        args=vars(args),
+        input_paths=(
+            args.model_config,
+            args.prompts,
+            "data/processed/manifest.json",
+        ),
+        extra={
+            "models": [entry["model_id"] for entry in registry],
+            "generation_config": generation_config,
+            "n_prompts": int(len(prompts_df)),
+        },
+    )
+    manifest_path = write_run_manifest(out_dir, manifest)
+    print(f"Manifiesto de ejecución: {manifest_path}\n")
+
     output_path = out_dir / OUTPUT_FILENAME
     errors_path = out_dir / ERRORS_FILENAME
 
