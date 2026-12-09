@@ -3,7 +3,7 @@ import json
 import random
 from pathlib import Path
 
-from src.models.labels import CODE_TO_LABEL, LABEL_TO_CODE
+from tfm_claim_detection.models.labels import CODE_TO_LABEL, LABEL_TO_CODE
 
 
 def validate_fewshot_examples(examples):

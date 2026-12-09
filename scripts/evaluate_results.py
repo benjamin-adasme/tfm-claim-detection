@@ -12,9 +12,8 @@ from pathlib import Path
 
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from src.experiments.evaluation import (
+from tfm_claim_detection.experiments.evaluation import (
     calibration_summary,
     confusion,
     filter_evaluable,

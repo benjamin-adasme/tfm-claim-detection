@@ -11,9 +11,8 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from src.experiments.near_duplicates import (
+from tfm_claim_detection.experiments.near_duplicates import (
     DEFAULT_MODEL,
     DEFAULT_THRESHOLD,
     build_near_duplicate_index,

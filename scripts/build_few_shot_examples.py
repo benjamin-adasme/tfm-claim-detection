@@ -1,6 +1,6 @@
 import argparse
 
-from src.prompts.examples import build_fewshot_examples
+from tfm_claim_detection.prompts.examples import build_fewshot_examples
 
 
 def main():

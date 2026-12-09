@@ -18,22 +18,21 @@ from pathlib import Path
 import pandas as pd
 import torch
 
-sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from src.experiments.records import (
+from tfm_claim_detection.experiments.records import (
     build_error_record,
     build_prediction_record,
 )
-from src.experiments.runner_state import (
+from tfm_claim_detection.experiments.runner_state import (
     load_completed_ids,
     sample_claims_by_class,
     summarize_results,
 )
-from src.models.generation import generate_response
-from src.models.loader import load_model
-from src.models.parser import parse_response
-from src.models.registry import load_model_registry
-from src.models.validation import validate_prediction
+from tfm_claim_detection.models.generation import generate_response
+from tfm_claim_detection.models.loader import load_model
+from tfm_claim_detection.models.parser import parse_response
+from tfm_claim_detection.models.registry import load_model_registry
+from tfm_claim_detection.models.validation import validate_prediction
 
 OUTPUT_FILENAME = "experiments_results.jsonl"
 ERRORS_FILENAME = "experiments_errors.json"

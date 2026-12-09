@@ -5,11 +5,10 @@ from pathlib import Path
 
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from src.experiments.assembly import attach_evidence
-from src.prompts.composer import compose_prompt
-from src.prompts.examples import load_fewshot_prompt
+from tfm_claim_detection.experiments.assembly import attach_evidence
+from tfm_claim_detection.prompts.composer import compose_prompt
+from tfm_claim_detection.prompts.examples import load_fewshot_prompt
 
 
 def main():

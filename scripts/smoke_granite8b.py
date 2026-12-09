@@ -11,13 +11,12 @@ from pathlib import Path
 
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from src.models.loader import load_model
-from src.models.registry import load_model_registry
-from src.models.generation import generate_response
-from src.models.parser import parse_response
-from src.models.validation import validate_prediction
+from tfm_claim_detection.models.loader import load_model
+from tfm_claim_detection.models.registry import load_model_registry
+from tfm_claim_detection.models.generation import generate_response
+from tfm_claim_detection.models.parser import parse_response
+from tfm_claim_detection.models.validation import validate_prediction
 
 
 def main():

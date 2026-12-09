@@ -3,15 +3,14 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent))
 
 #import pandas as pd
-from src.experiments.config import load_config
-from src.experiments.design import generate_main_conditions
-from src.experiments.evidence import build_evidence
-from src.experiments.instances import generate_experiment_instances
-from src.experiments.irrelevant_qa import select_irrelevant_evidence
-from src.experiments.near_duplicates import (
+from tfm_claim_detection.experiments.config import load_config
+from tfm_claim_detection.experiments.design import generate_main_conditions
+from tfm_claim_detection.experiments.evidence import build_evidence
+from tfm_claim_detection.experiments.instances import generate_experiment_instances
+from tfm_claim_detection.experiments.irrelevant_qa import select_irrelevant_evidence
+from tfm_claim_detection.experiments.near_duplicates import (
     DEFAULT_MODEL,
     DEFAULT_THRESHOLD,
     load_or_build_near_duplicate_index,

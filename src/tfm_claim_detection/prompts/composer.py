@@ -1,6 +1,6 @@
-from src.prompts.formatter import format_evidence
-from src.prompts.instructions import get_system_prompt
-from src.prompts.templates import USER_TEMPLATE
+from tfm_claim_detection.prompts.formatter import format_evidence
+from tfm_claim_detection.prompts.instructions import get_system_prompt
+from tfm_claim_detection.prompts.templates import USER_TEMPLATE
 
 
 def compose_prompt(experiment, evidence, examples=None):

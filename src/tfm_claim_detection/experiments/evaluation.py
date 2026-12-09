@@ -11,7 +11,7 @@ from sklearn.metrics import (
     f1_score,
 )
 
-from src.models.labels import CLASS_CODES
+from tfm_claim_detection.models.labels import CLASS_CODES
 
 
 def load_results(path):
