@@ -1,6 +1,6 @@
 import pytest
 
-from src.experiments.near_duplicates import cluster_claims
+from tfm_claim_detection.experiments.near_duplicates import cluster_claims
 
 
 def test_cluster_claims_transitive_closure():

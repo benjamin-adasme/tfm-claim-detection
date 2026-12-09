@@ -23,13 +23,13 @@ def load_completed_ids(path):
     completed_ids = set()
     kept_lines = []
 
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         for line in f:
-            line = line.strip()
-            if not line:
+            stripped = line.strip()
+            if not stripped:
                 continue
             try:
-                record = json.loads(line)
+                record = json.loads(stripped)
             except json.JSONDecodeError:
                 continue
 
@@ -83,13 +83,13 @@ def summarize_results(path, model_ids):
         for model_id in model_ids
     }
 
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         for line in f:
-            line = line.strip()
-            if not line:
+            stripped = line.strip()
+            if not stripped:
                 continue
             try:
-                record = json.loads(line)
+                record = json.loads(stripped)
             except json.JSONDecodeError:
                 continue
 

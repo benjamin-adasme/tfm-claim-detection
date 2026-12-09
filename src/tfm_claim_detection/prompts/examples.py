@@ -3,7 +3,7 @@ import json
 import random
 from pathlib import Path
 
-from src.models.labels import CODE_TO_LABEL, LABEL_TO_CODE
+from tfm_claim_detection.models.labels import CODE_TO_LABEL, LABEL_TO_CODE
 
 
 def validate_fewshot_examples(examples):
@@ -32,7 +32,7 @@ def validate_fewshot_examples(examples):
 def build_fewshot_examples(train_path, out_dir="data/experiments", k=1, seed=42):
     train_file = Path(train_path)
 
-    with open(train_file, "r", encoding="utf-8") as f:
+    with open(train_file, encoding="utf-8") as f:
         source = json.load(f)
 
     rng = random.Random(seed)
@@ -99,7 +99,7 @@ def build_fewshot_examples(train_path, out_dir="data/experiments", k=1, seed=42)
 def load_fewshot_prompt(examples_path):
     ex_path = Path(examples_path)
 
-    with open(ex_path, "r", encoding="utf-8") as f:
+    with open(ex_path, encoding="utf-8") as f:
         few_shot_prompt = f.read()
 
     return few_shot_prompt

@@ -12,28 +12,30 @@ Características:
 import argparse
 import gc
 import json
-import sys
 from pathlib import Path
 
 import pandas as pd
 import torch
 
-sys.path.insert(0, str(Path(__file__).parent.parent))
-
-from src.experiments.records import (
+from tfm_claim_detection.config import load_config, project_path
+from tfm_claim_detection.experiments.records import (
     build_error_record,
     build_prediction_record,
 )
-from src.experiments.runner_state import (
+from tfm_claim_detection.experiments.run_manifest import (
+    build_run_manifest,
+    write_run_manifest,
+)
+from tfm_claim_detection.experiments.runner_state import (
     load_completed_ids,
     sample_claims_by_class,
     summarize_results,
 )
-from src.models.generation import generate_response
-from src.models.loader import load_model
-from src.models.parser import parse_response
-from src.models.registry import load_model_registry
-from src.models.validation import validate_prediction
+from tfm_claim_detection.models.generation import generate_response
+from tfm_claim_detection.models.loader import load_model
+from tfm_claim_detection.models.parser import parse_response
+from tfm_claim_detection.models.registry import load_model_registry
+from tfm_claim_detection.models.validation import validate_prediction
 
 OUTPUT_FILENAME = "experiments_results.jsonl"
 ERRORS_FILENAME = "experiments_errors.json"
@@ -64,9 +66,18 @@ def print_summary(per_model):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model-config", default="configs/models.yaml")
-    ap.add_argument("--prompts", default="data/experiments/prompts.parquet")
-    ap.add_argument("--out_dir", default="results")
+    ap.add_argument(
+        "--model-config",
+        default=str(project_path("configs/models.yaml")),
+    )
+    ap.add_argument(
+        "--prompts",
+        default=str(project_path("data/experiments/prompts.parquet")),
+    )
+    ap.add_argument(
+        "--out_dir",
+        default=str(project_path("results")),
+    )
     ap.add_argument(
         "--models",
         default=None,
@@ -84,13 +95,19 @@ def main():
         default=None,
         help="Muestrea N claims distintos por clase para un piloto.",
     )
-    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument(
+        "--seed",
+        type=int,
+        default=load_config("project.yaml")["project"]["random_seed"],
+    )
     ap.add_argument(
         "--overwrite",
         action="store_true",
         help="Borra los resultados previos en lugar de reanudar.",
     )
     args = ap.parse_args()
+
+    generation_config = load_config("inference.yaml")["generation"]
 
     registry = load_model_registry(args.model_config)
 
@@ -129,6 +146,24 @@ def main():
 
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    manifest = build_run_manifest(
+        command="run_experiments",
+        args=vars(args),
+        input_paths=(
+            args.model_config,
+            args.prompts,
+            "data/processed/manifest.json",
+        ),
+        extra={
+            "models": [entry["model_id"] for entry in registry],
+            "generation_config": generation_config,
+            "n_prompts": int(len(prompts_df)),
+        },
+    )
+    manifest_path = write_run_manifest(out_dir, manifest)
+    print(f"Manifiesto de ejecución: {manifest_path}\n")
+
     output_path = out_dir / OUTPUT_FILENAME
     errors_path = out_dir / ERRORS_FILENAME
 
@@ -212,10 +247,7 @@ def main():
                             model,
                             tokenizer,
                             row["messages"],
-                            generation_config={
-                                "max_new_tokens": 256,
-                                "temperature": 0,
-                            },
+                            generation_config=generation_config,
                         )
                         parsed = parse_response(
                             gen_result["raw_response"]

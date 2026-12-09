@@ -51,8 +51,9 @@ def format_evidence(evidence, empty_message="No evidence was provided."):
         question = str(qa.get("question") or "").strip()
         lines.append(f"Question {idx}: {question}")
 
-        for answer in _extract_answers(qa):
-            lines.append(f"Answer: {answer}")
+        lines.extend(
+            f"Answer: {answer}" for answer in _extract_answers(qa)
+        )
 
     if not lines:
         return empty_message

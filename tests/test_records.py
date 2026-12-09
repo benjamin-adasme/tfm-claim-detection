@@ -1,4 +1,4 @@
-from src.experiments.records import (
+from tfm_claim_detection.experiments.records import (
     build_error_record,
     build_prediction_record,
 )

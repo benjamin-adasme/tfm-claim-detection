@@ -5,7 +5,7 @@ etiqueta real (``y_true``), los logits y las probabilidades de clase,
 además de la salida generada y su validación.
 """
 
-from src.models.labels import CODE_TO_LABEL, LABEL_TO_CODE
+from tfm_claim_detection.models.labels import CODE_TO_LABEL, LABEL_TO_CODE
 
 
 def _canonical_label(code):
