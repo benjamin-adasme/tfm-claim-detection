@@ -1,12 +1,10 @@
 robustness:
 
   evidence_order:
-    - original
     - inverse
     - random
 
   evidence_quantity:
-    - 1.0
     - 0.5
     - 0.25
 
