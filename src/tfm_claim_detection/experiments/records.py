@@ -7,6 +7,17 @@ además de la salida generada y su validación.
 
 from tfm_claim_detection.models.labels import CODE_TO_LABEL, LABEL_TO_CODE
 
+# Columnas presentes solo en ciertos experimentos (p.ej. robustez de orden o
+# cantidad de evidencia). Se copian al registro únicamente cuando existen en la
+# fila de entrada, de modo que el esquema del experimento principal no cambia.
+OPTIONAL_METADATA_COLUMNS = (
+    "condition_id",
+    "experiment_type",
+    "evidence_order",
+    "evidence_quantity",
+    "n_qa",
+)
+
 
 def _canonical_label(code):
     if code is None:
@@ -23,7 +34,7 @@ def _true_labels(row):
 def _base_metadata(row, model_id):
     y_true, y_true_code = _true_labels(row)
 
-    return {
+    metadata = {
         "experiment_id": row["experiment_id"],
         "claim_id": row["claim_id"],
         "model_id": model_id,
@@ -34,6 +45,12 @@ def _base_metadata(row, model_id):
         "y_true": y_true,
         "y_true_code": y_true_code,
     }
+
+    for column in OPTIONAL_METADATA_COLUMNS:
+        if column in row and row[column] is not None:
+            metadata[column] = row[column]
+
+    return metadata
 
 
 def build_prediction_record(row, model_id, gen_result, parsed, validation):

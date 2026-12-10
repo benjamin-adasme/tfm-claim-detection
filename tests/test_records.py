@@ -80,3 +80,49 @@ def test_error_record_is_persistable_and_invalid():
     assert record["parse_valid"] is False
     assert record["class_probabilities_raw"] is None
     assert record["y_true_code"] == "B"
+
+
+def test_prediction_record_omits_optional_columns_when_absent():
+    record = build_prediction_record(
+        _row(),
+        "granite_2b",
+        _gen_result(),
+        _parsed(),
+        {"valid_output": True},
+    )
+
+    for column in (
+        "condition_id",
+        "experiment_type",
+        "evidence_order",
+        "evidence_quantity",
+        "n_qa",
+    ):
+        assert column not in record
+
+
+def test_prediction_record_copies_robustness_metadata_when_present():
+    row = _row()
+    row.update(
+        {
+            "condition_id": "Q03",
+            "experiment_type": "quantity_robustness",
+            "evidence_order": "original",
+            "evidence_quantity": 0.5,
+            "n_qa": 3,
+        }
+    )
+
+    record = build_prediction_record(
+        row,
+        "granite_2b",
+        _gen_result(),
+        _parsed(),
+        {"valid_output": True},
+    )
+
+    assert record["condition_id"] == "Q03"
+    assert record["experiment_type"] == "quantity_robustness"
+    assert record["evidence_order"] == "original"
+    assert record["evidence_quantity"] == 0.5
+    assert record["n_qa"] == 3

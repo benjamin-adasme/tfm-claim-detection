@@ -44,7 +44,7 @@ def main():
         for _, row in dataset.iterrows()
     ]
 
-    columns = [
+    base_columns = [
         "experiment_id",
         "claim_id",
         "condition_id",
@@ -55,6 +55,17 @@ def main():
         "evidence_condition",
         "label",
         "messages",
+    ]
+
+    robustness_columns = [
+        "experiment_type",
+        "evidence_order",
+        "evidence_quantity",
+        "n_qa",
+    ]
+
+    columns = [
+        col for col in base_columns + robustness_columns if col in dataset.columns
     ]
 
     result = dataset[columns]
