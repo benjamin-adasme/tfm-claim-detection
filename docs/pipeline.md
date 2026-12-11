@@ -91,7 +91,43 @@ Opciones útiles: `--confusion`, `--distribution`, `--calibration`.
 
 **Salidas** curadas en `reports/<run>/`: tablas CSV y el informe `.md`.
 
-## 5. Configuración
+## 5. Exportación analítica (R)
+
+```bash
+uv run tfm-claim-detection export \
+    --results results/full/experiments_results.jsonl \
+    --out-dir results/full/analysis
+```
+
+Proyecta el JSONL crudo a tablas planas y versionadas para el análisis
+estadístico en R (bootstrap pareado y modelos mixtos).
+
+**Salidas** en `results/<run>/analysis/`:
+
+| Archivo | Contenido |
+|---|---|
+| `predictions.csv` | Una fila por predicción, plana y tipada |
+| `claims.csv` | Metadatos de claim con `cluster_id` y `cluster_size` |
+| `clusters.csv` | Clusters de near-duplicates |
+| `analysis_manifest.json` | `schema_version`, hashes, commit y validaciones |
+
+Contrato (`SCHEMA_VERSION = "v1"`):
+
+- `condition_key = model_id | evidence_condition | adaptation | perturbation`
+  identifica la celda experimental. `perturbation` es `none` en el
+  experimento principal, `order:*` en robustez de orden y `quantity:*` en
+  robustez de cantidad.
+- `sample_key = claim_id | model_id | adaptation` es la unidad de
+  emparejamiento para bootstrap y modelo mixto.
+- `--format parquet` es opcional; por defecto se escribe CSV.
+- `--no-cardinality-check` permite exports parciales (smoke tests).
+
+Al combinar en R el export principal y el de robustez, forzar el tipo de las
+columnas que en el run principal están completamente vacías:
+`condition_id` como `character` y `n_qa` como `numeric`. Si no, `readr` las
+infiere como `logical` y `bind_rows` falla al mezclarlas con robustez.
+
+## 6. Configuración
 
 - `configs/models.yaml`: lista de modelos con `model_id`, `family`, `size`,
   `parameters` y `hf_id`.
@@ -102,7 +138,7 @@ Opciones útiles: `--confusion`, `--distribution`, `--calibration`.
 - `configs/robustness.yaml`: experimentos de sensibilidad (orden y cantidad de
   evidencia); reservado para la fase de robustez.
 
-## 6. Convenciones
+## 7. Convenciones
 
 - Semilla por defecto: `project.random_seed` (42).
 - Todo run deja `run_manifest.json`.

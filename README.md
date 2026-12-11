@@ -49,6 +49,11 @@ uv run tfm-claim-detection build-prompts
 uv run tfm-claim-detection evaluate \
     --results results/full/experiments_results.jsonl \
     --export results/full/summary.csv
+
+# 7. Exportar tablas analíticas para R
+uv run tfm-claim-detection export \
+    --results results/full/experiments_results.jsonl \
+    --out-dir results/full/analysis
 ```
 
 También se puede lanzar el runner directamente:
