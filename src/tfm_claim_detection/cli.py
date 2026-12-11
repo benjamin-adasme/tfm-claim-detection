@@ -21,6 +21,7 @@ COMMANDS = {
     "build-few-shot": "build_few_shot_examples.py",
     "build-near-duplicates": "build_near_duplicates.py",
     "evaluate": "evaluate_results.py",
+    "export": "export_analysis.py",
     "run": "run_experiments.py",
     "smoke-granite": "smoke_granite8b.py",
 }
