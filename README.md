@@ -22,6 +22,7 @@ El diseño metodológico completo está en
 
 - Python 3.12
 - [`uv`](https://docs.astral.sh/uv/)
+- R 4.5+ y [`renv`](https://rstudio.github.io/renv/) para el análisis estadístico
 - GPU opcional (la inferencia cae a CPU si no hay CUDA)
 - Token de Hugging Face para descargar AVeriTeC y los modelos
 
@@ -54,6 +55,9 @@ uv run tfm-claim-detection evaluate \
 uv run tfm-claim-detection export \
     --results results/full/experiments_results.jsonl \
     --out-dir results/full/analysis
+
+# 8. Análisis estadístico en R (bootstrap, modelos, figuras e informe)
+cd analysis && ./scripts/run_all.sh && cd ..
 ```
 
 También se puede lanzar el runner directamente:
@@ -72,6 +76,7 @@ docs/                          Diseño metodológico y documentación del pipeli
 notebooks/                     Análisis exploratorio (sin outputs en git)
 reports/                       Artefactos curados y versionados de cada run
 scripts/                       CLIs finas del pipeline
+analysis/                      Proyecto R: bootstrap, modelos mixtos, robustez y figuras
 src/tfm_claim_detection/       Paquete instalable
   ├── config.py                Loader único de configuración (rutas absolutas)
   ├── cli.py                   Dispatcher de subcomandos
@@ -104,15 +109,87 @@ results/<run>/experiments_results.jsonl + run_manifest.json
         │  evaluate
         ▼
 reports/<run>/{PILOT_REPORT.md, summary_*.csv}
+        │  export
+        ▼
+results/<run>/analysis/{predictions,claims,clusters}.csv
+                 + analysis_manifest.json
+        │  analysis/scripts/run_all.sh (R)
+        ▼
+analysis/outputs/<run>/{tables,figures,logs,cache}
 ```
+
+## Análisis en R
+
+El análisis estadístico vive en [`analysis/`](analysis/README.md), un proyecto R
+independiente anclado con `analysis.Rproj` y `renv`. Consume las tablas
+exportadas en `results/<run>/analysis/*.csv` y escribe en
+`analysis/outputs/<run>/`, que no se versiona.
+
+### Scripts
+
+| Script | Responsabilidad |
+|---|---|
+| `R/01_load_data.R` | Lectura tipada y validación del export |
+| `R/02_descriptives.R` | Descriptivas, métricas por condición y calibración |
+| `R/03_bootstrap.R` | Bootstrap pareado por cluster e IC percentiles |
+| `R/04_mixed_models.R` | Modelos mixtos logísticos y contrastes H1–H5/H8–H10 |
+| `R/05_robustness.R` | Estabilidad, transiciones y deltas frente a perturbaciones |
+| `R/06_figures.R` | Figuras de rendimiento, calibración, confusión y robustez |
+| `R/07_tables.R` | Tablas consolidadas, resumen H1–H10 e informe `07_report.md` |
+
+### Ejecución
+
+```bash
+cd analysis
+
+# Pipeline completo: bootstrap (B=5000) + análisis de full y robustness
+./scripts/run_all.sh
+
+# Prueba rápida con menos réplicas
+TFM_BOOTSTRAP_B=200 TFM_ROBUSTNESS_B=200 ./scripts/run_all.sh
+
+# Pasos individuales
+TFM_RUN_ID=full Rscript scripts/run_bootstrap.R
+TFM_RUN_ID=full Rscript scripts/run_analysis.R
+TFM_RUN_ID=robustness Rscript scripts/run_analysis.R
+```
+
+| Variable | Defecto | Uso |
+|---|---|---|
+| `TFM_RUN_ID` | `full` | Run activo (`full` o `robustness`) |
+| `TFM_RESULTS_ROOT` | `../results` | Raíz de los resultados exportados |
+| `TFM_BOOTSTRAP_B` | `5000` | Réplicas del bootstrap |
+| `TFM_BOOTSTRAP_UNIT` | `cluster` | Unidad de remuestreo (`cluster`/`claim`) |
+| `TFM_ROBUSTNESS_B` | `TFM_BOOTSTRAP_B` | Réplicas del bootstrap de robustez |
+
+### Salidas
+
+```
+analysis/outputs/<run>/
+├── tables/    # 02_* descriptivas, 03_* bootstrap, 04_* mixtos,
+│              # 05_* robustez, 07_* consolidado e informe
+├── figures/   # PNG a 300 dpi
+├── logs/      # manifiestos JSON de bootstrap y modelos
+└── cache/     # réplicas bootstrap y bundle en RDS
+```
+
+- `full`: 60 condiciones, 6 modelos, E0–E4 × zero/few-shot.
+- `robustness`: 48 condiciones, E1 bajo perturbaciones de orden y cantidad,
+  comparado contra la línea base E1 del run `full`.
+- El modelo mixto usa `glmer` binomial con `(1 | cluster_id)`; H3 se evalúa con
+  TOST/intervalo de equivalencia (margen ±0,05).
+
+Los detalles metodológicos y de reproducibilidad están en
+[`analysis/README.md`](analysis/README.md).
 
 ## Política de artefactos
 
-- **Se versiona:** código, `configs/`, `tests/`, `docs/`, `scripts/` y los
-  resúmenes curados de `reports/` (`.md`, `summary_*.csv`,
-  `experiments_errors.json`).
-- **No se versiona:** `data/`, `results/`, `outputs/`, `pruebas/`, modelos
-  (`*.pt`, `*.safetensors`), notebooks con outputs y logs.
+- **Se versiona:** código, `configs/`, `tests/`, `docs/`, `scripts/`, el
+  proyecto `analysis/` (código, scripts y `renv.lock`) y los resúmenes curados
+  de `reports/` (`.md`, `summary_*.csv`, `experiments_errors.json`).
+- **No se versiona:** `data/`, `results/`, `outputs/`, `pruebas/`,
+  `analysis/outputs/`, `analysis/renv/library/`, modelos (`*.pt`,
+  `*.safetensors`), notebooks con outputs y logs.
 - Los `.jsonl` crudos de cada run y los `run.log` se quedan fuera de git; el
   runner escribe un `run_manifest.json` para poder reconstruir la ejecución.
 
@@ -138,12 +215,13 @@ presentes en el JSONL y se reintentan las filas con error.
 | `configs/experiments.yaml` | Condiciones de evidencia (E0–E4) y adaptaciones |
 | `configs/inference.yaml` | Parámetros de generación y carga |
 | `configs/project.yaml` | Semilla global y etiquetas canónicas |
-| `configs/robustness.yaml` | Condiciones de robustez (reservado para la fase de sensibilidad) |
+| `configs/robustness.yaml` | Condiciones de robustez (orden y cantidad de evidencia) |
 
 ## Resultados
 
 - Piloto estratificado (10 claims/clase): [`reports/pilot_10pc/PILOT_REPORT.md`](reports/pilot_10pc/PILOT_REPORT.md)
 - Run completo: `results/full/` (local, fuera de git)
+- Análisis estadístico: `analysis/outputs/{full,robustness}/` (local, fuera de git)
 
 ## Desarrollo
 
