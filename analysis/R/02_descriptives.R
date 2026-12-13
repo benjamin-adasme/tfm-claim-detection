@@ -150,6 +150,28 @@ calibration_bins_table <- dplyr::bind_rows(
 ) |>
   dplyr::arrange(model_id, bin)
 
+calibration_by_class <- predictions |>
+  dplyr::group_by(model_id) |>
+  dplyr::group_modify(~ calibration_classwise(.x$y_true_code, prob_matrix(.x))) |>
+  dplyr::ungroup() |>
+  dplyr::arrange(model_id, label_code)
+
+calibration_by_correctness <- predictions |>
+  dplyr::group_by(model_id) |>
+  dplyr::group_modify(~ calibration_correctness(.x$y_true_code, prob_matrix(.x))) |>
+  dplyr::ungroup() |>
+  dplyr::arrange(model_id, dplyr::desc(correct))
+
+calibration_by_condition <- predictions |>
+  dplyr::group_by(evidence_condition, perturbation) |>
+  dplyr::group_modify(
+    ~ calibration_summary_rows(
+      calibration_row_data(.x$y_true_code, prob_matrix(.x))
+    )
+  ) |>
+  dplyr::ungroup() |>
+  dplyr::arrange(evidence_condition, perturbation)
+
 ## Operaciones y calidad -------------------------------------------------
 
 operations_by_model <- predictions |>
@@ -190,6 +212,9 @@ descriptive_tables <- list(
   "02_confusion_by_model.csv" = confusion_by_model,
   "02_calibration_by_model.csv" = calibration_by_model,
   "02_calibration_bins.csv" = calibration_bins_table,
+  "02_calibration_by_class.csv" = calibration_by_class,
+  "02_calibration_by_correctness.csv" = calibration_by_correctness,
+  "02_calibration_by_condition.csv" = calibration_by_condition,
   "02_operations_by_model.csv" = operations_by_model
 )
 

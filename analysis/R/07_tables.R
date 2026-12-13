@@ -31,18 +31,43 @@ hypothesis_descriptions <- c(
   "H8_qwen_large_minus_small_at_E1" = "Escala grande - pequeña en Qwen (E1)"
 )
 
-hypothesis_decision <- function(hypothesis, estimate, ci_low, ci_high, p_tost,
+hypothesis_decision <- function(hypothesis, estimate, ci_low, ci_high,
+                                p_value = NA_real_,
+                                p_adjusted = NA_real_,
+                                p_tost = NA_real_,
+                                equivalence_margin = NA_real_,
                                 alpha = 0.05) {
-  dplyr::case_when(
-    hypothesis %in% c(
-      "H6_order_inverse_stability",
-      "H6_order_random_stability"
-    ) ~ "descriptivo (nivel de estabilidad)",
-    !is.na(p_tost) & p_tost < alpha ~ "equivalencia soportada",
-    !is.na(ci_low) & ci_low > 0 ~ "diferencia positiva",
-    !is.na(ci_high) & ci_high < 0 ~ "diferencia negativa",
-    TRUE ~ "sin evidencia clara"
-  )
+  if (hypothesis %in% c(
+    "H6_order_inverse_stability",
+    "H6_order_random_stability"
+  )) {
+    return("descriptivo (nivel de estabilidad)")
+  }
+
+  if (!is.na(p_tost) && !is.na(equivalence_margin)) {
+    if (p_tost < alpha) {
+      return("equivalencia soportada")
+    }
+    if ((!is.na(ci_low) && ci_low > equivalence_margin) ||
+      (!is.na(ci_high) && ci_high < -equivalence_margin)) {
+      return("no equivalencia")
+    }
+    return("indeterminado")
+  }
+
+  p <- if (!is.na(p_adjusted)) p_adjusted else p_value
+
+  if (is.na(p) || p >= alpha) {
+    return("sin evidencia clara")
+  }
+  if (!is.na(ci_low) && ci_low > 0) {
+    return("diferencia positiva")
+  }
+  if (!is.na(ci_high) && ci_high < 0) {
+    return("diferencia negativa")
+  }
+
+  "sin evidencia clara"
 }
 
 build_bootstrap_hypotheses <- function(rds) {
@@ -185,6 +210,35 @@ build_bootstrap_hypotheses <- function(rds) {
   })
 }
 
+build_bootstrap_tost_sensitivity <- function(rds) {
+  condition_info <- rds$condition_info
+  observed <- rds$observed[, "macro_f1"]
+  draws <- rds$draws$macro_f1
+  plus <- condition_info$evidence_condition == "E1"
+  minus <- condition_info$evidence_condition == "E4"
+
+  purrr::map_dfr(c(0.03, 0.05, 0.075, 0.10, 0.125), function(margin) {
+    ct <- contrast_draws_masks(
+      draws = draws,
+      observed = observed,
+      plus = plus,
+      minus = minus,
+      equivalence_margin = margin
+    )
+
+    tibble::tibble(
+      source = "bootstrap pareado",
+      margin = margin,
+      estimate = ct$estimate,
+      std_error = ct$boot_se,
+      ci_low = ct$ci_low,
+      ci_high = ct$ci_high,
+      p_tost = ct$p_tost,
+      equivalent = ct$p_tost < 0.05
+    )
+  })
+}
+
 ## Tablas principales -----------------------------------------------------
 
 macro_wide <- NULL
@@ -255,6 +309,76 @@ if (!is.null(calibration)) {
   )
 }
 
+calibration_by_class <- read_out_table("02_calibration_by_class.csv")
+if (!is.null(calibration_by_class)) {
+  readr::write_csv(
+    calibration_by_class,
+    out_path("07_calibration_by_class.csv", subdir = "tables"),
+    na = ""
+  )
+}
+
+calibration_by_correctness <- read_out_table("02_calibration_by_correctness.csv")
+if (!is.null(calibration_by_correctness)) {
+  readr::write_csv(
+    calibration_by_correctness,
+    out_path("07_calibration_by_correctness.csv", subdir = "tables"),
+    na = ""
+  )
+}
+
+calibration_by_condition <- read_out_table("02_calibration_by_condition.csv")
+if (!is.null(calibration_by_condition)) {
+  readr::write_csv(
+    calibration_by_condition,
+    out_path("07_calibration_by_condition.csv", subdir = "tables"),
+    na = ""
+  )
+}
+
+mixed_global_tests <- NULL
+mixed_random_effects <- NULL
+mixed_diagnostics <- NULL
+if (identical(run_id, "full")) {
+  mixed_global_tests <- read_out_table("04_mixed_model_global_tests.csv")
+  mixed_random_effects <- read_out_table("04_mixed_model_random_effects.csv")
+  mixed_diagnostics <- read_out_table("04_mixed_model_diagnostics.csv")
+}
+
+if (!is.null(mixed_global_tests)) {
+  readr::write_csv(
+    mixed_global_tests,
+    out_path("07_mixed_model_global_tests.csv", subdir = "tables"),
+    na = ""
+  )
+}
+if (!is.null(mixed_random_effects)) {
+  readr::write_csv(
+    mixed_random_effects,
+    out_path("07_mixed_model_random_effects.csv", subdir = "tables"),
+    na = ""
+  )
+}
+if (!is.null(mixed_diagnostics)) {
+  readr::write_csv(
+    mixed_diagnostics,
+    out_path("07_mixed_model_diagnostics.csv", subdir = "tables"),
+    na = ""
+  )
+}
+
+robustness_nqa <- read_out_table(
+  "05_robustness_nqa_sensitivity.csv",
+  run = "robustness"
+)
+if (!is.null(robustness_nqa)) {
+  readr::write_csv(
+    robustness_nqa,
+    out_path("07_robustness_nqa_sensitivity.csv", subdir = "tables"),
+    na = ""
+  )
+}
+
 ## Hipótesis --------------------------------------------------------------
 
 full_bootstrap_path <- out_path(
@@ -271,6 +395,28 @@ if (identical(run_id, "full") && fs::file_exists(full_bootstrap_path)) {
 bootstrap_hypotheses <- NULL
 if (!is.null(full_bootstrap)) {
   bootstrap_hypotheses <- build_bootstrap_hypotheses(full_bootstrap)
+}
+
+## Sensibilidad del margen TOST ------------------------------------------
+
+tost_sensitivity <- NULL
+if (!is.null(full_bootstrap)) {
+  tost_sensitivity <- build_bootstrap_tost_sensitivity(full_bootstrap)
+}
+
+mixed_tost <- NULL
+if (identical(run_id, "full")) {
+  mixed_tost <- read_out_table("04_mixed_model_tost_sensitivity.csv")
+}
+if (!is.null(mixed_tost)) {
+  tost_sensitivity <- dplyr::bind_rows(tost_sensitivity, mixed_tost)
+}
+if (!is.null(tost_sensitivity) && nrow(tost_sensitivity) > 0L) {
+  readr::write_csv(
+    tost_sensitivity,
+    out_path("07_tost_sensitivity.csv", subdir = "tables"),
+    na = ""
+  )
 }
 
 mixed_contrasts <- NULL
@@ -319,17 +465,135 @@ hypotheses <- dplyr::bind_rows(
 )
 
 if (!is.null(hypotheses) && nrow(hypotheses) > 0) {
+  primary_metric <- c(
+    H1 = "macro_f1",
+    H2 = "macro_f1",
+    H3 = "macro_f1",
+    H4 = "macro_f1",
+    H5 = "prob_diff",
+    H8 = "macro_f1",
+    H9 = "prob_diff",
+    H10 = "macro_f1"
+  )
+  primary_method <- c(
+    H1 = "bootstrap pareado",
+    H2 = "bootstrap pareado",
+    H3 = "bootstrap pareado",
+    H4 = "bootstrap pareado",
+    H5 = "modelo mixto",
+    H8 = "bootstrap pareado",
+    H9 = "modelo mixto",
+    H10 = "bootstrap pareado"
+  )
+
   hypotheses <- hypotheses |>
     dplyr::mutate(
-      decision = hypothesis_decision(
-        hypothesis, estimate, ci_low, ci_high, p_tost
+      block = sub("_.*$", "", hypothesis),
+      adjust_family = paste(block, metric, method, sep = "|"),
+      is_primary = (
+        block %in% names(primary_metric) &
+          metric == unname(primary_metric[block]) &
+          method == unname(primary_method[block])
+      ) | (
+        block == "H8" &
+          metric == "prob_diff" &
+          method == "modelo mixto"
       )
     ) |>
-    dplyr::arrange(hypothesis, method)
+    dplyr::group_by(adjust_family) |>
+    dplyr::mutate(
+      n_family = dplyr::n(),
+      n_family_tested = sum(!is.na(p_value)),
+      p_adjusted_holm = stats::p.adjust(p_value, method = "holm"),
+      p_adjusted_bh = stats::p.adjust(p_value, method = "BH")
+    ) |>
+    dplyr::ungroup() |>
+    dplyr::mutate(
+      p_adjusted = dplyr::if_else(
+        block %in% c("H6", "H7"),
+        p_adjusted_bh,
+        p_adjusted_holm
+      ),
+      in_confirmatory = is_primary & block != "H3"
+    )
+
+  confirmatory_index <- which(hypotheses$in_confirmatory)
+  hypotheses$p_adjusted_confirmatory <- NA_real_
+  if (length(confirmatory_index) > 0L) {
+    hypotheses$p_adjusted_confirmatory[confirmatory_index] <- stats::p.adjust(
+      hypotheses$p_value[confirmatory_index],
+      method = "holm"
+    )
+  }
+
+  global_tests <- NULL
+  if (identical(run_id, "full")) {
+    global_tests <- read_out_table("04_mixed_model_global_tests.csv")
+  }
+  if (!is.null(global_tests) && nrow(global_tests) > 0L) {
+    global_map <- global_tests |>
+      dplyr::group_by(block) |>
+      dplyr::summarise(
+        family_global_p = min(p_value, na.rm = TRUE),
+        .groups = "drop"
+      )
+    hypotheses <- dplyr::left_join(hypotheses, global_map, by = "block")
+  } else {
+    hypotheses$family_global_p <- NA_real_
+  }
+
+  hypotheses <- hypotheses |>
+    dplyr::mutate(
+      decision_raw = mapply(
+        hypothesis_decision,
+        hypothesis, estimate, ci_low, ci_high,
+        p_value = p_value,
+        p_adjusted = NA_real_,
+        p_tost = p_tost,
+        equivalence_margin = equivalence_margin,
+        SIMPLIFY = TRUE,
+        USE.NAMES = FALSE
+      ),
+      decision = mapply(
+        hypothesis_decision,
+        hypothesis, estimate, ci_low, ci_high,
+        p_value = p_value,
+        p_adjusted = p_adjusted,
+        p_tost = p_tost,
+        equivalence_margin = equivalence_margin,
+        SIMPLIFY = TRUE,
+        USE.NAMES = FALSE
+      ),
+      bootstrap_b = as.integer(Sys.getenv(
+        "TFM_ROBUSTNESS_B",
+        unset = Sys.getenv("TFM_BOOTSTRAP_B", unset = "5000")
+      )),
+      p_resolution_limit = 2 / (bootstrap_b + 1),
+      at_resolution_limit = !is.na(p_value) &
+        grepl("bootstrap", method) &
+        p_value <= p_resolution_limit + 1e-12
+    ) |>
+    dplyr::arrange(block, hypothesis, method)
 
   readr::write_csv(
     hypotheses,
     out_path("07_hypotheses.csv", subdir = "tables"),
+    na = ""
+  )
+
+  hypotheses_summary <- hypotheses |>
+    dplyr::filter(is_primary | block %in% c("H6", "H7")) |>
+    dplyr::arrange(block) |>
+    dplyr::select(
+      block, hypothesis, description, metric, method,
+      estimate, ci_low, ci_high,
+      p_value, p_adjusted, p_adjusted_confirmatory,
+      family_global_p, at_resolution_limit, decision
+    )
+
+  readr::write_csv(
+    hypotheses_summary,
+    out_path("07_hypotheses_summary.csv", subdir = "tables"),
     na = ""
   )
 }
@@ -391,6 +655,23 @@ if (identical(run_id, "full")) {
 }
 
 md_table <- function(data, digits = 3, caption = NULL) {
+  p_columns <- grep(
+    "^(p_|family_global_p)", names(data), value = TRUE
+  )
+  for (column in p_columns) {
+    values <- data[[column]]
+    formatted <- ifelse(
+      is.na(values),
+      "",
+      ifelse(
+        values < 1e-3,
+        formatC(values, format = "e", digits = 2),
+        formatC(values, format = "f", digits = 3)
+      )
+    )
+    data[[column]] <- formatted
+  }
+
   knitr::kable(
     data,
     format = "pipe",
@@ -486,17 +767,44 @@ if (!is.null(bootstrap_macro) && nrow(bootstrap_macro) > 0) {
 if (!is.null(hypotheses) && nrow(hypotheses) > 0) {
   hypothesis_table <- hypotheses |>
     dplyr::select(
-      hypothesis, description, method, estimate, ci_low, ci_high,
-      p_value, p_tost, decision
+      block, hypothesis, description, method, estimate, ci_low, ci_high,
+      p_value, p_adjusted, p_adjusted_confirmatory, p_tost, decision
     )
 
   report <- c(
     report,
     "## Contraste de hipótesis",
     "",
+    paste(
+      "Multiplicidad: Holm dentro de cada familia",
+      "`bloque x métrica x método`; H6/H7 se ajustan con Benjamini-Hochberg",
+      "por su carácter exploratorio. La columna",
+      "`p_adjusted_confirmatory` aplica un Holm global a los contrastes",
+      "primarios confirmatorios (H1, H2, H4, H5, H8, H9 y H10).",
+      "H3 se excluye del ajuste Holm y se decide por equivalencia (TOST)."
+    ),
+    "",
+    paste(
+      "Los p-valores bootstrap están limitados por la resolución",
+      "`2 / (B + 1)`; con B = 5000 el mínimo es 0.0004."
+    ),
+    "",
     md_table(hypothesis_table, caption = "Contrastes e intervalos"),
     ""
   )
+  
+  if (!is.null(hypotheses_summary) && nrow(hypotheses_summary) > 0) {
+    report <- c(
+      report,
+      "### Resumen de contrastes primarios",
+      "",
+      md_table(
+        hypotheses_summary,
+        caption = "Contraste primario por bloque y decisión ajustada"
+      ),
+      ""
+    )
+  }
 }
 
 if (!is.null(mixed_fit)) {
@@ -543,6 +851,94 @@ if (!is.null(calibration)) {
   )
 }
 
+if (!is.null(calibration_by_correctness)) {
+  report <- c(
+    report,
+    "### Calibración por corrección",
+    "",
+    md_table(
+      calibration_by_correctness,
+      caption = "Confianza y calibración en aciertos y errores"
+    ),
+    ""
+  )
+}
+
+if (!is.null(calibration_by_class)) {
+  report <- c(
+    report,
+    "### Calibración por clase",
+    "",
+    md_table(
+      calibration_by_class,
+      caption = "Calibración específica por clase verdadera"
+    ),
+    ""
+  )
+}
+
+if (!is.null(mixed_global_tests)) {
+  report <- c(
+    report,
+    "## Tests globales del modelo mixto",
+    "",
+    md_table(
+      mixed_global_tests,
+      caption = "Tests ómnibus de las familias de hipótesis"
+    ),
+    ""
+  )
+}
+
+if (!is.null(mixed_random_effects)) {
+  report <- c(
+    report,
+    "## Estructura de efectos aleatorios",
+    "",
+    md_table(
+      mixed_random_effects,
+      caption = "Comparación de modelos con distintos efectos aleatorios"
+    ),
+    ""
+  )
+}
+
+if (!is.null(mixed_diagnostics)) {
+  report <- c(
+    report,
+    "## Diagnósticos del modelo mixto",
+    "",
+    md_table(mixed_diagnostics, caption = "Diagnósticos del modelo primario"),
+    ""
+  )
+}
+
+if (!is.null(tost_sensitivity)) {
+  report <- c(
+    report,
+    "## Sensibilidad del margen TOST",
+    "",
+    md_table(
+      tost_sensitivity,
+      caption = "Equivalencia de H3 para distintos márgenes"
+    ),
+    ""
+  )
+}
+
+if (!is.null(robustness_nqa)) {
+  report <- c(
+    report,
+    "## Sensibilidad de robustez por n_qa",
+    "",
+    md_table(
+      robustness_nqa,
+      caption = "H6/H7 restringido a claims con suficiente evidencia"
+    ),
+    ""
+  )
+}
+
 if (!is.null(robustness_overview)) {
   report <- c(
     report,
@@ -585,11 +981,24 @@ bundle <- list(
   accuracy_wide = accuracy_wide,
   bootstrap_macro = bootstrap_macro,
   hypotheses = hypotheses,
+  hypotheses_summary = if (exists("hypotheses_summary")) {
+    hypotheses_summary
+  } else {
+    NULL
+  },
   calibration = calibration,
+  calibration_by_class = calibration_by_class,
+  calibration_by_correctness = calibration_by_correctness,
+  calibration_by_condition = calibration_by_condition,
   mixed_fit = mixed_fit,
   mixed_coefficients = mixed_coefficients,
+  mixed_global_tests = mixed_global_tests,
+  mixed_random_effects = mixed_random_effects,
+  mixed_diagnostics = mixed_diagnostics,
+  tost_sensitivity = tost_sensitivity,
   robustness_overview = robustness_overview,
-  robustness_summary = robustness_summary
+  robustness_summary = robustness_summary,
+  robustness_nqa = robustness_nqa
 )
 
 saveRDS(

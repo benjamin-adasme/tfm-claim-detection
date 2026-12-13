@@ -501,6 +501,136 @@ if (identical(run_id, "robustness")) {
   }
 }
 
+## 9. Calibración por clase y por corrección ---------------------------
+calibration_class <- read_out_table("02_calibration_by_class.csv")
+if (!is.null(calibration_class)) {
+  d <- calibration_class |>
+    dplyr::mutate(label_code = label_factor(label_code))
+
+  p <- ggplot2::ggplot(
+    d,
+    ggplot2::aes(
+      x = mean_p_true, y = accuracy,
+      color = label_code, shape = model_id
+    )
+  ) +
+    ggplot2::geom_abline(
+      slope = 1, intercept = 0,
+      linetype = "dashed", color = "grey50"
+    ) +
+    ggplot2::geom_point(size = 2.4) +
+    ggplot2::coord_equal(xlim = c(0, 1), ylim = c(0, 1)) +
+    ggplot2::scale_color_manual(values = label_palette, name = "Clase") +
+    ggplot2::labs(
+      title = "Calibración específica por clase",
+      subtitle = "Probabilidad media asignada a la clase frente a su recall",
+      x = "Probabilidad media de la clase verdadera",
+      y = "Recall"
+    ) +
+    theme_tfm()
+
+  save_figure(p, "06_fig_13_calibration_by_class.png", width = 8, height = 5)
+  figures_written <- c(
+    figures_written, "06_fig_13_calibration_by_class.png"
+  )
+}
+
+confidence_by_correctness <- predictions |>
+  dplyr::filter(
+    !is.na(predicted_confidence),
+    !is.na(is_correct),
+    evaluable
+  ) |>
+  dplyr::mutate(
+    outcome = dplyr::if_else(is_correct, "Acierto", "Error"),
+    outcome = factor(outcome, levels = c("Acierto", "Error"))
+  )
+
+if (nrow(confidence_by_correctness) > 0L) {
+  p <- ggplot2::ggplot(
+    confidence_by_correctness,
+    ggplot2::aes(x = outcome, y = predicted_confidence, fill = outcome)
+  ) +
+    ggplot2::geom_violin(
+      trim = FALSE, alpha = 0.55, colour = NA, scale = "width"
+    ) +
+    ggplot2::geom_boxplot(
+      width = 0.16, outlier.shape = NA, alpha = 0.85
+    ) +
+    ggplot2::scale_fill_manual(
+      values = c("Acierto" = "#009E73", "Error" = "#D55E00"),
+      name = NULL
+    ) +
+    ggplot2::labs(
+      title = "Confianza en aciertos y errores",
+      subtitle = "Distribución de la probabilidad máxima predicha",
+      x = NULL, y = "Confianza"
+    ) +
+    theme_tfm() +
+    ggplot2::theme(legend.position = "none")
+
+  save_figure(
+    p, "06_fig_14_confidence_correct_incorrect.png",
+    width = 7, height = 5
+  )
+  figures_written <- c(
+    figures_written, "06_fig_14_confidence_correct_incorrect.png"
+  )
+}
+
+## 10. Sensibilidad de robustez por n_qa -------------------------------
+if (identical(run_id, "robustness")) {
+  nqa_sensitivity <- read_out_table("05_robustness_nqa_sensitivity.csv")
+  if (!is.null(nqa_sensitivity)) {
+    d <- nqa_sensitivity |>
+      dplyr::filter(grepl("^H[67]_", hypothesis)) |>
+      dplyr::mutate(
+        block = sub("_.*$", "", hypothesis),
+        subset = factor(
+          subset,
+          levels = c("all", "n_qa>=2", "n_qa>=3", "n_qa>=4")
+        )
+      )
+
+    p <- ggplot2::ggplot(
+      d,
+      ggplot2::aes(
+        x = estimate, y = stats::reorder(hypothesis, estimate),
+        color = subset
+      )
+    ) +
+      ggplot2::geom_vline(
+        xintercept = 0, linetype = "dashed", color = "grey50"
+      ) +
+      ggplot2::geom_errorbar(
+        ggplot2::aes(xmin = ci_low, xmax = ci_high),
+        width = 0.15,
+        orientation = "y",
+        position = ggplot2::position_dodge(width = 0.6)
+      ) +
+      ggplot2::geom_point(
+        size = 2,
+        position = ggplot2::position_dodge(width = 0.6)
+      ) +
+      ggplot2::facet_wrap(~block, ncol = 1, scales = "free_y") +
+      ggplot2::scale_color_brewer(palette = "Dark2", name = "Subconjunto") +
+      ggplot2::labs(
+        title = "Sensibilidad de H6/H7 según la evidencia disponible",
+        subtitle = "Claims con al menos 2, 3 o 4 pares QA originales",
+        x = "Estimación", y = NULL
+      ) +
+      theme_tfm()
+
+    save_figure(
+      p, "06_fig_15_robustness_nqa_sensitivity.png",
+      width = 10, height = 7
+    )
+    figures_written <- c(
+      figures_written, "06_fig_15_robustness_nqa_sensitivity.png"
+    )
+  }
+}
+
 message(sprintf(
   "Figuras escritas en %s (%d).",
   out_path(subdir = "figures"),
