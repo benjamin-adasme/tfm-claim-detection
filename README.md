@@ -38,6 +38,11 @@ bash scripts/load_data.sh
 # 3. Generar las particiones train/calib/dev
 uv run python -m tfm_claim_detection.data.prepare
 
+# 3b. Construir features de claim y evidencia gold (spaCy + en_core_web_sm
+# se instalan con uv sync; reinstalación manual:
+# uv run python -m spacy download en_core_web_sm)
+uv run tfm-claim-detection build-claim-features --split dev
+
 # 4. Construir ejemplos few-shot, instancias y prompts
 uv run tfm-claim-detection build-few-shot
 uv run tfm-claim-detection build-experiments
@@ -97,6 +102,10 @@ data/raw/{train,dev}.json
         │  tfm_claim_detection.data.prepare
         ▼
 data/processed/{train,calib,dev}.json + manifest.json
+        │  build-claim-features (join por orig_index con data/raw)
+        ▼
+data/features/{<split>_claim_only,<split>_evidence_gold}.parquet
+            + <split>_claim_features_manifest.json
         │  build-few-shot / build-experiments / build-prompts
         ▼
 data/experiments/{experiment_instances.parquet,
@@ -187,7 +196,7 @@ Los detalles metodológicos y de reproducibilidad están en
 - **Se versiona:** código, `configs/`, `tests/`, `docs/`, `scripts/`, el
   proyecto `analysis/` (código, scripts y `renv.lock`) y los resúmenes curados
   de `reports/` (`.md`, `summary_*.csv`, `experiments_errors.json`).
-- **No se versiona:** `data/`, `results/`, `outputs/`, `pruebas/`,
+- **No se versiona:** `data/` (incluye `data/features/`), `results/`, `outputs/`, `pruebas/`,
   `analysis/outputs/`, `analysis/renv/library/`, modelos (`*.pt`,
   `*.safetensors`), notebooks con outputs y logs.
 - Los `.jsonl` crudos de cada run y los `run.log` se quedan fuera de git; el

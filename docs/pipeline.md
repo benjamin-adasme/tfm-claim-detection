@@ -26,7 +26,52 @@ uv run python -m tfm_claim_detection.data.prepare
 El `manifest.json` es la fuente de verdad de la procedencia de los datos: no se
 regenera sin dejar rastro de hashes y semilla.
 
-## 2. Experimentos
+## 2. Features de claim y evidencia gold
+
+**Entrada:** `data/processed/<split>.json` (base de la extracción) y
+`data/raw/{train,dev}.json` (join de metadatos que `prepare.py` no conserva).
+
+**Ejecución:**
+
+```bash
+uv run tfm-claim-detection build-claim-features --split dev
+# también: --split train, --split calib
+```
+
+El join se hace por `orig_index` y verifica que el claim normalizado y la
+etiqueta coinciden con `data/raw`. Para `calib` se usa automáticamente
+`data/raw/train.json`. Opciones útiles: `--processed`, `--raw`, `--out-dir`
+(por defecto `data/features`), `--spacy-model` (por defecto `en_core_web_sm`),
+`--batch-size` y `--n-process`.
+
+`spacy` y `en_core_web_sm` están declarados como dependencias del proyecto, por
+lo que `uv sync` instala ambos. Si se necesita reinstalar el modelo:
+
+```bash
+uv run python -m spacy download en_core_web_sm
+```
+
+**Salidas** en `data/features/`:
+
+| Archivo | Contenido |
+|---|---|
+| `<split>_claim_only.parquet` | Una fila por claim: texto, regex, features spaCy (POS, NER, dependencias), metadatos del claim y `label` objetivo |
+| `<split>_evidence_gold.parquet` | Una fila por claim: features derivadas de las preguntas y respuestas gold (`qa_*_gold`) |
+| `<split>_claim_features_manifest.json` | `schema_version`, hashes y filas de entradas/salidas, esquema, info de spaCy, git, entorno y validación del join |
+
+Las dos tablas se enlazan por `(split, claim_id)`. La separación es
+metodológicamente importante: las features `qa_*_gold` provienen de la
+evidencia gold y **no deben usarse como predictores en E0 ni E2** (condiciones
+sin respuestas o sin evidencia), porque filtrarían información no disponible
+para el modelo. En `claim_only`, `label` es el objetivo y
+`claim_types`/`fact_checking_strategies`/`required_reannotation` son anotaciones
+gold que deben revisarse antes de usarlas como predictoras.
+
+El esquema es fijo y versionado (`SCHEMA_VERSION = "v1"`): las columnas
+`qa_source_medium_*_count_gold` cubren un vocabulario cerrado de medios más
+`unknown`, de modo que train/calib/dev comparten columnas.
+
+## 3. Experimentos
 
 ```bash
 uv run tfm-claim-detection build-few-shot       # ejemplos few-shot
@@ -58,7 +103,7 @@ Condiciones de evidencia (`configs/experiments.yaml`):
 | E3 | Evidencia irrelevante |
 | E4 | Evidencia gold + irrelevante |
 
-## 3. Inferencia
+## 4. Inferencia
 
 ```bash
 uv run tfm-claim-detection run --out_dir results/full
@@ -78,7 +123,7 @@ uv run tfm-claim-detection run --out_dir results/full
 El runner es idempotente respecto a `experiment_id`: las predicciones ya
 presentes se saltan. Usa `--overwrite` para empezar de cero.
 
-## 4. Evaluación
+## 5. Evaluación
 
 ```bash
 uv run tfm-claim-detection evaluate \
@@ -91,7 +136,7 @@ Opciones útiles: `--confusion`, `--distribution`, `--calibration`.
 
 **Salidas** curadas en `reports/<run>/`: tablas CSV y el informe `.md`.
 
-## 5. Exportación analítica (R)
+## 6. Exportación analítica (R)
 
 ```bash
 uv run tfm-claim-detection export \
@@ -127,7 +172,7 @@ columnas que en el run principal están completamente vacías:
 `condition_id` como `character` y `n_qa` como `numeric`. Si no, `readr` las
 infiere como `logical` y `bind_rows` falla al mezclarlas con robustez.
 
-## 6. Configuración
+## 7. Configuración
 
 - `configs/models.yaml`: lista de modelos con `model_id`, `family`, `size`,
   `parameters` y `hf_id`.
@@ -138,7 +183,7 @@ infiere como `logical` y `bind_rows` falla al mezclarlas con robustez.
 - `configs/robustness.yaml`: experimentos de sensibilidad (orden y cantidad de
   evidencia); reservado para la fase de robustez.
 
-## 7. Convenciones
+## 8. Convenciones
 
 - Semilla por defecto: `project.random_seed` (42).
 - Todo run deja `run_manifest.json`.

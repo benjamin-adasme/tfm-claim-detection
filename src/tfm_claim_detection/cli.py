@@ -16,6 +16,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS_DIR = PROJECT_ROOT / "scripts"
 
 COMMANDS = {
+    "build-claim-features": "build_claim_features.py",
     "build-experiments": "build_experiments.py",
     "build-prompts": "build_prompts.py",
     "build-few-shot": "build_few_shot_examples.py",

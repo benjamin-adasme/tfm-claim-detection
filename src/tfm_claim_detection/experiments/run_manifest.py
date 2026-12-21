@@ -36,8 +36,10 @@ TRACKED_PACKAGES = (
     "numpy",
     "pandas",
     "peft",
+    "pyarrow",
     "pyyaml",
     "scikit-learn",
+    "spacy",
     "torch",
     "transformers",
 )
