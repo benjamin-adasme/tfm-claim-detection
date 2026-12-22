@@ -15,6 +15,7 @@ source(here::here("R", "03_bootstrap.R"))
 source(here::here("R", "04_mixed_models.R"))
 source(here::here("R", "05_robustness.R"))
 source(here::here("R", "06_figures.R"))
+source(here::here("R", "08_calibration.R"))
 source(here::here("R", "07_tables.R"))
 
 message("Pipeline completo: ", run_id)

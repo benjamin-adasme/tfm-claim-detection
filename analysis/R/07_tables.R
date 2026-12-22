@@ -336,6 +336,9 @@ if (!is.null(calibration_by_condition)) {
   )
 }
 
+calibration_ts <- read_out_table("08_calibration_dev_by_model.csv")
+calibration_ts_summary <- read_out_table("08_calibration_summary.csv")
+
 mixed_global_tests <- NULL
 mixed_random_effects <- NULL
 mixed_diagnostics <- NULL
@@ -875,6 +878,59 @@ if (!is.null(calibration_by_class)) {
     ),
     ""
   )
+}
+
+if (!is.null(calibration_ts) && identical(run_id, "full")) {
+  ts_cols <- intersect(
+    c(
+      "model_id", "T", "boundary_solution", "n_dev",
+      "nll_raw", "nll_cal", "delta_nll",
+      "brier_raw", "brier_cal", "ece_raw", "ece_cal",
+      "accuracy_raw", "accuracy_cal",
+      "macro_f1_raw", "macro_f1_cal", "argmax_changes"
+    ),
+    names(calibration_ts)
+  )
+
+  report <- c(
+    report,
+    "## Temperature scaling (calib -> dev)",
+    "",
+    paste(
+      "Un T por modelo ajustado en `calib` con las 10 condiciones",
+      "(5 evidencias x 2 adaptaciones) y aplicado sin reajuste en `dev`.",
+      "Los valores T = 1000 de `granite_2b` y `qwen_2b` están en el",
+      "límite superior del optimizador (`boundary_solution = TRUE`):",
+      "indican saturación hacia probabilidad uniforme, no un óptimo",
+      "finito. El escalado no cambia `argmax` ni las métricas de",
+      "clasificación."
+    ),
+    "",
+    md_table(
+      calibration_ts[ts_cols],
+      caption = "Calibración temperature scaling por modelo en dev"
+    ),
+    ""
+  )
+
+  if (!is.null(calibration_ts_summary)) {
+    summary_cols <- intersect(
+      c(
+        "scope", "model_id", "n_conditions", "n_nll_improved",
+        "share_nll_improved", "mean_delta_nll", "worst_delta_nll",
+        "mean_delta_ece", "worst_delta_ece"
+      ),
+      names(calibration_ts_summary)
+    )
+    report <- c(
+      report,
+      md_table(
+        calibration_ts_summary[summary_cols],
+        caption = "Resumen de condiciones mejoradas por temperature scaling"
+      ),
+      ""
+    )
+  }
 }
 
 if (!is.null(mixed_global_tests)) {

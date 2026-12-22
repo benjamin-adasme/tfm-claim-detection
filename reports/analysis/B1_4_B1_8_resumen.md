@@ -211,5 +211,8 @@ principales como diagnóstico válido.
 - Con 25 % de evidencia, muchos claims con pocos pares QA quedan con el mismo
   subconjunto que con 50 %, lo que atenúa la diferencia entre ambas condiciones.
 - El LRT de efectos aleatorios anidados es conservador; se usa como diagnóstico.
-- La calibración se describe, no se corrige: no se aplica temperature scaling en
-  este alcance.
+- La calibración se describe, no se corrige, dentro del alcance B1.4–B1.8:
+  no se aplica temperature scaling en estas tablas. La corrección post-hoc
+  posterior (temperature scaling `calib` → `dev`) se documenta en
+  `reports/calibration/CALIBRATION_REPORT.md` y en las tablas
+  `08_calibration_*` del análisis R.

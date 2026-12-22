@@ -1,0 +1,10 @@
+temperature_scaling:
+  fit_split: calib
+  eval_split: dev
+  granularity: model
+  fit_conditions: all
+  objective: nll
+  parameterization: log_temperature
+  log_temperature_bounds: [-4.605170, 6.907755]  # T entre 0.01 y 1000
+  optimizer: bounded_brent
+  ece_bins: 10

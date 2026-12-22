@@ -20,10 +20,12 @@ analysis/
 │   ├── 04_mixed_models.R # modelos mixtos logísticos (solo run full)
 │   ├── 05_robustness.R   # estabilidad y degradación (solo run robustness)
 │   ├── 06_figures.R      # figuras a partir de las tablas
-│   └── 07_tables.R       # tablas finales, hipótesis e informe Markdown
+│   ├── 07_tables.R       # tablas finales, hipótesis e informe Markdown
+│   └── 08_calibration.R  # integración de temperature scaling (solo full)
 └── scripts/
     ├── run_bootstrap.R   # ejecuta el bootstrap del run activo
-    ├── run_analysis.R    # ejecuta 01–07 del run activo
+    ├── run_analysis.R    # ejecuta 01–08 del run activo
+    ├── run_calibration.R # ejecuta solo 08 (temperature scaling, full)
     └── run_all.sh        # bootstrap + análisis de full y robustness
 ```
 
@@ -41,6 +43,7 @@ TFM_BOOTSTRAP_B=200 TFM_ROBUSTNESS_B=200 ./scripts/run_all.sh
 # Pasos individuales
 TFM_RUN_ID=full       Rscript scripts/run_bootstrap.R
 TFM_RUN_ID=full       Rscript scripts/run_analysis.R
+TFM_RUN_ID=full       Rscript scripts/run_calibration.R
 TFM_RUN_ID=robustness Rscript scripts/run_analysis.R
 ```
 
@@ -59,6 +62,7 @@ TFM_RUN_ID=robustness Rscript scripts/run_analysis.R
 | `05_` | estabilidad, transiciones, deltas, hipótesis H6/H7 y sensibilidad por `n_qa` |
 | `06_` | figuras PNG a 300 dpi |
 | `07_` | tablas consolidadas, hipótesis H1–H10 e informe `07_report.md` |
+| `08_` | temperature scaling: temperaturas, métricas antes/después, fiabilidad, sesgo por clase y 4 figuras |
 
 ## Variables de entorno
 
@@ -96,6 +100,13 @@ TFM_RUN_ID=robustness Rscript scripts/run_analysis.R
 - La calibración se desglosa por modelo, por clase verdadera y por
   acierto/error; el desglose por condición se guarda en
   `02_calibration_by_condition.csv`.
+- Temperature scaling (`08_calibration.R`, solo `full`) consume
+  `../results/calibration/tables/*.csv` generado por
+  `uv run tfm-claim-detection calibrate` y escribe tablas `08_calibration_*`,
+  figuras `08_fig_*` y `logs/08_calibration_manifest.json`. `T = 1000` en
+  `granite_2b` y `qwen_2b` corresponde al límite superior del optimizador
+  (saturación a uniforme), no a un óptimo finito. Para ejecutarlo aislado:
+  `cd analysis && TFM_RUN_ID=full Rscript scripts/run_calibration.R`.
 - El run `robustness` se compara contra la línea base E1 (`perturbation =
   "none"`) del run `full`; el emparejamiento se valida fila a fila. `n_qa` se
   reconstruye desde `data/experiments/constructed_evidence.json` cuando el

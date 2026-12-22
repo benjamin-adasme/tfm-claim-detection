@@ -19,3 +19,4 @@ pruebas/
 .ipynb_checkpoints/
 reports/**/experiments_results.jsonl
 reports/**/run.log
+docs/*.pdf

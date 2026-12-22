@@ -147,7 +147,9 @@ def audit_duplicate_labels(examples):
 def audit_raw(examples, split):
     """Resumen de problemas y distribución de los datos crudos."""
     norm_counts = collections.Counter(
-        norm_claim(x.get("claim") or "") for x in examples if (x.get("claim") or "").strip()
+        norm_claim(x.get("claim") or "")
+        for x in examples
+        if (x.get("claim") or "").strip()
     )
     duplicates = {k: v for k, v in norm_counts.items() if v > 1}
     answer_types = collections.Counter()
@@ -184,7 +186,9 @@ def audit_raw(examples, split):
             "p95": percentile(lengths, 0.95),
             "max": max(lengths) if lengths else None,
         },
-        "label_distribution": dict(collections.Counter(x.get("label") for x in examples)),
+        "label_distribution": dict(
+            collections.Counter(x.get("label") for x in examples)
+        ),
     }
 
 
@@ -220,7 +224,9 @@ def clean_split(examples, split, stats):
                     {
                         "answer": a_text,
                         "answer_type": a.get("answer_type", ""),
-                        "boolean_explanation": (a.get("boolean_explanation") or "").strip(),
+                        "boolean_explanation": (
+                            a.get("boolean_explanation") or ""
+                        ).strip(),
                     }
                 )
             questions.append({"question": q_text, "answers": answers})
@@ -249,12 +255,12 @@ def stratified_split(items, calib_frac, seed):
     for x in items:
         by_label[x["label"]].append(x)
     train, calib = [], []
-    for label, xs in by_label.items():
-        xs = xs[:]
-        rng.shuffle(xs)
-        n_calib = max(1, round(calib_frac * len(xs)))
-        calib.extend(xs[:n_calib])
-        train.extend(xs[n_calib:])
+    for xs in by_label.values():
+        shuffled = xs[:]
+        rng.shuffle(shuffled)
+        n_calib = max(1, round(calib_frac * len(shuffled)))
+        calib.extend(shuffled[:n_calib])
+        train.extend(shuffled[n_calib:])
     rng.shuffle(train)
     rng.shuffle(calib)
     return train, calib
@@ -293,8 +299,16 @@ def main():
 
     train_audit = audit_raw(train_raw, "train")
     dev_audit = audit_raw(dev_raw, "dev")
-    train_keys = {norm_claim(x.get("claim") or "") for x in train_raw if (x.get("claim") or "").strip()}
-    dev_keys = {norm_claim(x.get("claim") or "") for x in dev_raw if (x.get("claim") or "").strip()}
+    train_keys = {
+        norm_claim(x.get("claim") or "")
+        for x in train_raw
+        if (x.get("claim") or "").strip()
+    }
+    dev_keys = {
+        norm_claim(x.get("claim") or "")
+        for x in dev_raw
+        if (x.get("claim") or "").strip()
+    }
     overlap = {
         "dev_examples_with_claim_in_train": sum(
             1 for x in dev_raw if norm_claim(x.get("claim") or "") in train_keys
@@ -303,7 +317,17 @@ def main():
     }
 
     if args.audit_only:
-        print(json.dumps({"train": train_audit, "dev": dev_audit, "overlap": overlap}, indent=2, ensure_ascii=False))
+        print(
+            json.dumps(
+                {
+                    "train": train_audit,
+                    "dev": dev_audit,
+                    "overlap": overlap,
+                },
+                indent=2,
+                ensure_ascii=False,
+            )
+        )
         return
 
     out_dir = Path(args.out_dir)

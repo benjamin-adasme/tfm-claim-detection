@@ -14,7 +14,7 @@ execution:
 
 scoring:
   enabled: true
-  method: sequence_log_probability
+  method: first_token_class_logits
   temperature_scaling: true
 
 output:

@@ -21,6 +21,7 @@ COMMANDS = {
     "build-prompts": "build_prompts.py",
     "build-few-shot": "build_few_shot_examples.py",
     "build-near-duplicates": "build_near_duplicates.py",
+    "calibrate": "calibrate_temperature.py",
     "evaluate": "evaluate_results.py",
     "export": "export_analysis.py",
     "run": "run_experiments.py",

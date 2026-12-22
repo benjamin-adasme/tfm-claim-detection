@@ -31,6 +31,14 @@ input_files <- c(
   manifest    = "analysis_manifest.json"
 )
 
+## Entradas: results/calibration/tables/ (temperature scaling) -----------
+
+calibration_input_dir <- fs::path(results_root, "calibration", "tables")
+
+calibration_input_path <- function(file) {
+  fs::path(calibration_input_dir, file)
+}
+
 
 ## Salidas: analysis/outputs/<run>/ -------------------------------------
 

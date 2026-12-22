@@ -61,6 +61,12 @@ uv run tfm-claim-detection export \
     --results results/full/experiments_results.jsonl \
     --out-dir results/full/analysis
 
+# 7b. Temperature scaling: ajustar T por modelo en calib y evaluar en dev
+uv run tfm-claim-detection calibrate \
+    --calib-results results/calib/experiments_results.jsonl \
+    --dev-results results/full/experiments_results.jsonl \
+    --out-dir results/calibration
+
 # 8. Análisis estadístico en R (bootstrap, modelos, figuras e informe)
 cd analysis && ./scripts/run_all.sh && cd ..
 ```
@@ -115,9 +121,11 @@ data/experiments/{experiment_instances.parquet,
         │  run
         ▼
 results/<run>/experiments_results.jsonl + run_manifest.json
-        │  evaluate
-        ▼
-reports/<run>/{PILOT_REPORT.md, summary_*.csv}
+        │  evaluate                      │  calibrate (calib → dev)
+        ▼                                 ▼
+reports/<run>/{PILOT_REPORT.md,   results/calibration/{tables/*.csv,
+summary_*.csv}                    dev_predictions_calibrated.parquet,
+                                  calibration_manifest.json}
         │  export
         ▼
 results/<run>/analysis/{predictions,claims,clusters}.csv
@@ -145,6 +153,7 @@ exportadas en `results/<run>/analysis/*.csv` y escribe en
 | `R/05_robustness.R` | Estabilidad, transiciones y deltas frente a perturbaciones |
 | `R/06_figures.R` | Figuras de rendimiento, calibración, confusión y robustez |
 | `R/07_tables.R` | Tablas consolidadas, resumen H1–H10 e informe `07_report.md` |
+| `R/08_calibration.R` | Integración de temperature scaling (`08_calibration_*`) |
 
 ### Ejecución
 
@@ -160,6 +169,7 @@ TFM_BOOTSTRAP_B=200 TFM_ROBUSTNESS_B=200 ./scripts/run_all.sh
 # Pasos individuales
 TFM_RUN_ID=full Rscript scripts/run_bootstrap.R
 TFM_RUN_ID=full Rscript scripts/run_analysis.R
+TFM_RUN_ID=full Rscript scripts/run_calibration.R
 TFM_RUN_ID=robustness Rscript scripts/run_analysis.R
 ```
 
@@ -176,7 +186,7 @@ TFM_RUN_ID=robustness Rscript scripts/run_analysis.R
 ```
 analysis/outputs/<run>/
 ├── tables/    # 02_* descriptivas, 03_* bootstrap, 04_* mixtos,
-│              # 05_* robustez, 07_* consolidado e informe
+│              # 05_* robustez, 07_* consolidado, 08_* calibración e informe
 ├── figures/   # PNG a 300 dpi
 ├── logs/      # manifiestos JSON de bootstrap y modelos
 └── cache/     # réplicas bootstrap y bundle en RDS
@@ -223,6 +233,7 @@ presentes en el JSONL y se reintentan las filas con error.
 | `configs/models.yaml` | Registro de modelos (familia, tamaño, `hf_id`) |
 | `configs/experiments.yaml` | Condiciones de evidencia (E0–E4) y adaptaciones |
 | `configs/inference.yaml` | Parámetros de generación y carga |
+| `configs/calibration.yaml` | Protocolo de temperature scaling (`calib` → `dev`) |
 | `configs/project.yaml` | Semilla global y etiquetas canónicas |
 | `configs/robustness.yaml` | Condiciones de robustez (orden y cantidad de evidencia) |
 

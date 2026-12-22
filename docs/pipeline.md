@@ -172,18 +172,63 @@ columnas que en el run principal están completamente vacías:
 `condition_id` como `character` y `n_qa` como `numeric`. Si no, `readr` las
 infiere como `logical` y `bind_rows` falla al mezclarlas con robustez.
 
-## 7. Configuración
+## 7. Temperature scaling (`calib` → `dev`)
+
+**Entrada:** `results/calib/experiments_results.jsonl` (inferencia sobre las
+449 claims de `calib` × 60 condiciones = 26.940 predicciones) y
+`results/full/experiments_results.jsonl`.
+
+**Ejecución:**
+
+```bash
+uv run tfm-claim-detection calibrate \
+    --calib-results results/calib/experiments_results.jsonl \
+    --dev-results results/full/experiments_results.jsonl \
+    --out-dir results/calibration
+```
+
+Ajusta un único `T` por modelo minimizando la NLL multiclase sobre todas sus
+condiciones de `calib` (4.490 predicciones por modelo) y lo aplica sin reajuste
+en `dev`. El protocolo se lee de `configs/calibration.yaml`; la validación exige
+cobertura completa de las 60 celdas, ausencia de claims compartidos entre
+`calib` y `dev` y cero cambios de `argmax`.
+
+**Salidas** en `results/calibration/`:
+
+| Archivo | Contenido |
+|---|---|
+| `tables/temperatures.csv` | `T` por modelo, NLL de calib antes/después, `converged` y `at_bound` |
+| `tables/dev_calibration_by_model.csv` | Métricas antes/después por modelo y `argmax_changes` |
+| `tables/dev_calibration_by_condition.csv` | Métricas antes/después por modelo × evidencia × adaptación (60 filas) |
+| `tables/dev_calibration_by_class.csv` | Brechas de calibración por clase verdadera |
+| `tables/dev_reliability_bins.csv` | Bins de fiabilidad raw vs calibrada |
+| `dev_predictions_calibrated.parquet` | Probabilidades raw y calibradas por predicción |
+| `calibration_manifest.json` | Hashes, git, entorno, protocolo, validaciones y avisos |
+
+`at_bound = true` (caso de `granite_2b` y `qwen_2b`, con `T = 1000`) indica que
+el optimizador alcanzó el límite superior: saturación hacia probabilidad
+uniforme, no un óptimo finito.
+
+**Integración en R:** `analysis/scripts/run_analysis.R` ejecuta
+`R/08_calibration.R` para el run `full` y escribe tablas `08_calibration_*`,
+cuatro figuras `08_fig_*` y `logs/08_calibration_manifest.json`. Para ejecutarla
+de forma aislada: `cd analysis && TFM_RUN_ID=full Rscript scripts/run_calibration.R`.
+
+## 8. Configuración
 
 - `configs/models.yaml`: lista de modelos con `model_id`, `family`, `size`,
   `parameters` y `hf_id`.
 - `configs/experiments.yaml`: condiciones E0–E4 y adaptaciones zero/few-shot.
 - `configs/inference.yaml`: parámetros de generación (`max_new_tokens`,
-  `temperature`, `do_sample`) y carga del modelo.
+  `temperature`, `do_sample`), carga del modelo y método de scoring
+  (`first_token_class_logits`).
+- `configs/calibration.yaml`: protocolo de temperature scaling (`fit_split`,
+  `granularity`, bounds de `log(T)`, optimizador y bins de ECE).
 - `configs/project.yaml`: semilla global y etiquetas canónicas.
 - `configs/robustness.yaml`: experimentos de sensibilidad (orden y cantidad de
   evidencia); reservado para la fase de robustez.
 
-## 8. Convenciones
+## 9. Convenciones
 
 - Semilla por defecto: `project.random_seed` (42).
 - Todo run deja `run_manifest.json`.
