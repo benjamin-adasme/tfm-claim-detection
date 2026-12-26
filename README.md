@@ -79,6 +79,21 @@ uv run tfm-claim-detection run --out_dir results/full
 uv run python scripts/run_experiments.py --out_dir results/full
 ```
 
+### Baselines BERT (rama paralela)
+
+Los baselines supervisados `bert-base-uncased` y `ModernBERT-base` se
+entrenan en las condiciones E0/E1 sin modificar los splits ni el pipeline
+de los SLM. Usan una única semilla (`42`) y seleccionan checkpoint en `calib`:
+
+```bash
+uv run tfm-claim-detection train-baselines --out-dir results/baselines
+uv run tfm-claim-detection evaluate-baselines \
+    --results results/baselines/predictions.jsonl \
+    --out-dir reports/baselines
+```
+
+El informe curado queda en `reports/baselines/BASELINES_REPORT.md`.
+
 ## Estructura del repositorio
 
 ```
@@ -93,6 +108,7 @@ src/tfm_claim_detection/       Paquete instalable
   ├── cli.py                   Dispatcher de subcomandos
   ├── data/                    Preparación de datos
   ├── experiments/             Diseño, evidencia, evaluación y manifiesto
+  ├── baselines/               Rama paralela BERT/ModernBERT (E0/E1)
   ├── models/                  Carga, generación, parsing y validación
   └── prompts/                 Composición de prompts y ejemplos few-shot
 tests/                         Tests unitarios (pytest)
@@ -236,6 +252,7 @@ presentes en el JSONL y se reintentan las filas con error.
 | `configs/calibration.yaml` | Protocolo de temperature scaling (`calib` → `dev`) |
 | `configs/project.yaml` | Semilla global y etiquetas canónicas |
 | `configs/robustness.yaml` | Condiciones de robustez (orden y cantidad de evidencia) |
+| `configs/baselines.yaml` | Baselines BERT/ModernBERT: checkpoints, longitudes y entrenamiento |
 
 ## Resultados
 

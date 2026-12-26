@@ -23,9 +23,11 @@ COMMANDS = {
     "build-near-duplicates": "build_near_duplicates.py",
     "calibrate": "calibrate_temperature.py",
     "evaluate": "evaluate_results.py",
+    "evaluate-baselines": "evaluate_baselines.py",
     "export": "export_analysis.py",
     "run": "run_experiments.py",
     "smoke-granite": "smoke_granite8b.py",
+    "train-baselines": "train_baselines.py",
 }
 
 

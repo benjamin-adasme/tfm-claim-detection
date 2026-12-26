@@ -234,3 +234,37 @@ de forma aislada: `cd analysis && TFM_RUN_ID=full Rscript scripts/run_calibratio
 - Todo run deja `run_manifest.json`.
 - Los datos y resultados crudos no se versionan; los resúmenes curados sí
   (`reports/`).
+
+## 10. Baselines BERT (rama paralela)
+
+**Entrada:** `data/processed/{train,calib,dev}.json` (sin modificar) y
+`configs/baselines.yaml`.
+
+**Ejecución:**
+
+```bash
+uv run tfm-claim-detection train-baselines --out-dir results/baselines
+uv run tfm-claim-detection evaluate-baselines \
+    --results results/baselines/predictions.jsonl \
+    --out-dir reports/baselines
+```
+
+**Protocolo:** dos modelos (`bert-base-uncased`, `ModernBERT-base`) × dos
+condiciones (E0, E1), semilla única 42, selección de checkpoint por macro-F1
+en `calib` y evaluación única en `dev`. Se añade el baseline mayoritario. Las
+entradas son texto (claim o claim + pares QA), sin instrucciones ni few-shot.
+La pérdida es cross-entropy ponderada por frecuencia inversa calculada solo
+con `train`. `bert-base-uncased` trunca evidencia con `only_second`; ModernBERT
+usa `max_length=4096`.
+
+**Salidas:**
+
+| Archivo | Contenido |
+|---|---|
+| `results/baselines/predictions.jsonl` | Predicciones en dev |
+| `results/baselines/token_audit.csv` | Longitudes y truncado por modelo/split/condición |
+| `results/baselines/run_manifest.json` | Hashes, git, entorno y resumen de runs |
+| `reports/baselines/BASELINES_REPORT.md` | Informe, tablas y diagnóstico de truncado |
+
+La rama no modifica los splits, el runner SLM, el temperature scaling ni el
+análisis R principal.

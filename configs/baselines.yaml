@@ -1,0 +1,45 @@
+conditions:
+  - E0
+  - E1
+
+data:
+  processed_dir: data/processed
+  splits:
+    train: train
+    validation: calib
+    test: dev
+
+models:
+  - model_id: bert_base_uncased
+    family: bert
+    size: base
+    hf_id: bert-base-uncased
+    revision: 86b5e0934494bd15c9632b12f734a8a67f723594
+    max_length: 512
+    truncation: only_second
+    gradient_checkpointing: false
+
+  - model_id: modernbert_base
+    family: modernbert
+    size: base
+    hf_id: answerdotai/ModernBERT-base
+    revision: 8949b909ec900327062f0ebf497f51aef5e6f0c8
+    max_length: 4096
+    truncation: longest_first
+    gradient_checkpointing: true
+
+training:
+  num_epochs: 5
+  early_stopping_patience: 2
+  learning_rate: 2.0e-5
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  max_grad_norm: 1.0
+  train_batch_size: 16
+  eval_batch_size: 32
+  class_weighted_loss: true
+  bf16: true
+  selection_metric: macro_f1
+
+evaluation:
+  ece_bins: 15
